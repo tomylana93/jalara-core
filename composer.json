@@ -31,6 +31,7 @@
         "pestphp/pest-plugin-laravel": "^5.0",
         "pestphp/pest-plugin-phpstan": "^5.3",
         "pestphp/pest-plugin-rector": "^5.0",
+        "pestphp/pest-plugin-type-coverage": "^5.1",
         "rector/rector": "^2.9"
     },
     "autoload": {
@@ -79,6 +80,9 @@
         "types:check": [
             "phpstan analyse --memory-limit=2G --no-progress"
         ],
+        "types:coverage": [
+            "pest --type-coverage --minimum=100 --compact"
+        ],
         "test": [
             "@php artisan config:clear --ansi",
             "@lint:check",
@@ -87,7 +91,7 @@
             "@php artisan test"
         ],
         "test:coverage": [
-            "@php artisan test --coverage --minimum=100"
+            "pest --coverage --min=100 --compact"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
