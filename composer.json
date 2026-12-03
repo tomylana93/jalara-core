@@ -29,7 +29,9 @@
         "nunomaduro/collision": "^8.9.3",
         "pestphp/pest": "^5.3",
         "pestphp/pest-plugin-laravel": "^5.0",
-        "pestphp/pest-plugin-phpstan": "^5.3"
+        "pestphp/pest-plugin-phpstan": "^5.3",
+        "pestphp/pest-plugin-rector": "^5.0",
+        "rector/rector": "^2.9"
     },
     "autoload": {
         "psr-4": {
@@ -62,6 +64,12 @@
         "lint:check": [
             "pint --parallel --test"
         ],
+        "rector": [
+            "rector process --memory-limit=2G --no-progress-bar"
+        ],
+        "rector:check": [
+            "rector process --memory-limit=2G --no-progress-bar --dry-run"
+        ],
         "ci:check": [
             "Composer\\Config::disableProcessTimeout",
             "npm run check",
@@ -74,6 +82,7 @@
         "test": [
             "@php artisan config:clear --ansi",
             "@lint:check",
+            "@rector:check",
             "@types:check",
             "@php artisan test"
         ],
