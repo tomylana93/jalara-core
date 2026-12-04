@@ -48,13 +48,17 @@
     },
     "scripts": {
         "setup": [
-            "composer install",
-            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
-            "@php artisan key:generate",
-            "@php artisan migrate --force",
-            "npm install",
+            "@setup:prepare",
+            "npm ci",
             "npm run build"
         ],
+        "setup:prepare": [
+            "@php -r \"if (! is_file('composer.lock')) { fwrite(STDERR, 'Restore composer.lock before running setup.'.PHP_EOL); exit(1); }\"",
+            "@composer install --no-interaction --no-scripts",
+            "@setup:configure",
+            "@composer run-script post-autoload-dump --no-interaction"
+        ],
+        "setup:configure": "@php bootstrap/setup.php",
         "dev": [
             "Composer\\Config::disableProcessTimeout",
             "@php artisan dev"
@@ -101,16 +105,14 @@
             "@php artisan vendor:publish --tag=laravel-assets --ansi --force",
             "@php artisan boost:update --ansi"
         ],
-        "post-root-package-install": [
-            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
-        ],
-        "post-create-project-cmd": [
-            "@php artisan key:generate --ansi",
-            "@php artisan migrate --graceful --ansi"
-        ],
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
         ]
+    },
+    "scripts-descriptions": {
+        "setup": "Install locked dependencies, configure the local app, and build assets with Node 26 and npm.",
+        "setup:prepare": "Install locked PHP dependencies and configure the local app. Use this on Lerd before running npm on the host.",
+        "setup:configure": "Initialize local configuration and verify the application PostgreSQL database."
     },
     "extra": {
         "laravel": {

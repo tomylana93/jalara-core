@@ -11,6 +11,7 @@
         "types:check": "vue-tsc --noEmit"
     },
     "dependencies": {
+        "@inertiajs/core": "3.11.0",
         "@inertiajs/vue3": "^3.0.0",
         "@internationalized/date": "^3.12.4",
         "@laravel/passkeys": "^0.2.0",
@@ -57,5 +58,17 @@
     },
     "overrides": {
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+    },
+    "devEngines": {
+        "packageManager": {
+            "name": "npm"
+        },
+        "runtime": {
+            "name": "node",
+            "version": "26.x"
+        }
+    },
+    "engines": {
+        "node": "26.x"
     }
 }

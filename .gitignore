@@ -15,13 +15,14 @@
 .env
 .env.backup
 .env.production
+/.env.local
+/.env.setup.*
 /.env.testing
 .phpactor.json
 .phpunit.result.cache
 Homestead.json
 Homestead.yaml
 npm-debug.log
-yarn-error.log
 /auth.json
 /.fleet
 /.idea
