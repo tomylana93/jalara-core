@@ -2,11 +2,26 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Features;
+use RuntimeException;
 
 abstract class TestCase extends BaseTestCase
 {
+    public function createApplication(): Application
+    {
+        $app = parent::createApplication();
+
+        if (DB::scalar('select current_database()', [], false) !== Config::get('database.test_database')) {
+            throw new RuntimeException('The PostgreSQL connection must resolve to DB_TEST_DATABASE before running tests.');
+        }
+
+        return $app;
+    }
+
     protected function skipUnlessFortifyHas(string $feature, ?string $message = null): void
     {
         if (! Features::enabled($feature)) {

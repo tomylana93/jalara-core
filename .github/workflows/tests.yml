@@ -18,25 +18,27 @@ jobs:
         image: postgres:18
 
         env:
-          POSTGRES_DB: app_testing
+          POSTGRES_DB: app
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
 
         ports:
           - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d app"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
 
     env:
-      APP_ENV: testing
       APP_DEBUG: 'true'
 
-      DB_CONNECTION: pgsql
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
       DB_DATABASE: app
       DB_TEST_DATABASE: app_testing
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
-      DB_URL: ''
 
     steps:
       - name: Checkout code
@@ -48,6 +50,7 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
+          extensions: pdo_pgsql
           tools: composer:v2
           coverage: none
 
@@ -55,6 +58,11 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26'
+
+      - name: Create Test Database
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: docker exec "$POSTGRES_CONTAINER" createdb --username "$DB_USERNAME" "$DB_TEST_DATABASE"
 
       - name: Setup Application
         run: composer setup
