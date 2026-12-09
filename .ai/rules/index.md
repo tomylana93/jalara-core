@@ -6,6 +6,7 @@ Before planning or editing, check every row for a glob matching the file's path 
 | --- | --- |
 | app/Actions/** | .ai/rules/actions.md |
 | app/** | .ai/rules/app.md |
+| boost.json | .ai/rules/boost-json.md |
 | bootstrap/setup.php | .ai/rules/bootstrap.md |
 | composer.json | .ai/rules/composer-json.md |
 | ** | .ai/rules/general.md |

@@ -42,7 +42,6 @@ npm-debug.log
 /.mcp.json
 /AGENTS.md
 /CLAUDE.md
-/boost.json
 /opencode.json
 /opencode.jsonc
 .env.before_lerd

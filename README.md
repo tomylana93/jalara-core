@@ -10,6 +10,20 @@ Use PHP 8.5 with `pdo_pgsql`, Composer 2, PostgreSQL 18, and Node 26 with its bu
 
 Setup runs with `APP_ENV=local`. It preserves valid keys supplied by the process environment or the selected environment file. If setup finds cached configuration, confirm that the existing key is stored in your environment or `.env` before running `php artisan config:clear` and retrying. Use your deployment workflow to provision and migrate production.
 
+### Agent instructions
+
+Project rules live in `.ai/rules/`. Laravel Boost settings live in the tracked `boost.json`: the supported agents, features and skills. Boost regenerates the agent files listed below from them. Those files stay untracked and must not be edited by hand.
+
+After `composer setup` (or `composer setup:prepare` and `npm ci`) has installed both Composer and npm dependencies, run:
+
+```sh
+php artisan boost:install --no-interaction
+```
+
+This writes `AGENTS.md`, the installed skills under `.claude/skills/` and `.agents/skills/`, and the MCP configuration in `.mcp.json` and `.codex/config.toml`, all from `boost.json`. `composer update` runs `php artisan boost:update`, which refreshes the guidelines and skills but not the MCP configuration.
+
+Run Boost only after `npm ci`. Boost detects frontend packages from the installed npm dependencies, so before `npm ci` it drops skills such as `inertia-vue-development` and rewrites `boost.json`. Run `php artisan boost:install` without `--no-interaction` only when you intend to change the project's selections, and review the resulting `boost.json` diff before committing. `composer update --no-dev` fails because Boost is a development dependency; `composer install --no-dev` is unaffected.
+
 ### Lerd
 
 Lerd selects Node 26 for host commands from the project configuration. Lerd 1.39.3 runs Composer inside its PHP container, which bundles Node 24. Use the PHP and frontend steps from the host shell so Lerd can select the appropriate runtime for each command.
