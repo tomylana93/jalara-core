@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
 use Carbon\CarbonImmutable;
@@ -45,34 +47,6 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * @param  array<string, mixed>  $connection
-     * @param  array<string, mixed>  $effectiveConnection
-     * @return array<string, mixed>
-     */
-    private function testDatabaseConnection(array $connection, array $effectiveConnection): array
-    {
-        $testDatabase = Config::get('database.test_database');
-        $primaryDatabase = $effectiveConnection['database'] ?? null;
-
-        throw_if(! is_string($primaryDatabase) || trim($primaryDatabase) === '', RuntimeException::class, 'Set DB_DATABASE or a PostgreSQL DB_URL to identify the primary database before running tests.');
-
-        throw_if(! is_string($testDatabase) || trim($testDatabase) === '', RuntimeException::class, 'Set DB_TEST_DATABASE to a dedicated PostgreSQL database before running tests.');
-
-        $parallel = Env::get('LARAVEL_PARALLEL_TESTING');
-
-        foreach ([$connection['database'] ?? null, $primaryDatabase] as $database) {
-            throw_if($testDatabase === $database || ($parallel && is_string($database) && str_starts_with($database, $testDatabase.'_test_')), RuntimeException::class, 'DB_TEST_DATABASE must be different from the primary database, including any parallel test databases.');
-        }
-
-        throw_if(Arr::hasAny($effectiveConnection, ['connect_via_database', 'direct', 'read', 'write']), RuntimeException::class, 'The PostgreSQL test connection cannot use database routing overrides.');
-
-        unset($effectiveConnection['url']);
-        $effectiveConnection['database'] = $testDatabase;
-
-        return $effectiveConnection;
-    }
-
-    /**
      * Bootstrap any application services.
      */
     public function boot(): void
@@ -100,5 +74,33 @@ class AppServiceProvider extends ServiceProvider
                 ->uncompromised()
             : null,
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $connection
+     * @param  array<string, mixed>  $effectiveConnection
+     * @return array<string, mixed>
+     */
+    private function testDatabaseConnection(array $connection, array $effectiveConnection): array
+    {
+        $testDatabase = Config::get('database.test_database');
+        $primaryDatabase = $effectiveConnection['database'] ?? null;
+
+        throw_if(! is_string($primaryDatabase) || trim($primaryDatabase) === '', RuntimeException::class, 'Set DB_DATABASE or a PostgreSQL DB_URL to identify the primary database before running tests.');
+
+        throw_if(! is_string($testDatabase) || trim($testDatabase) === '', RuntimeException::class, 'Set DB_TEST_DATABASE to a dedicated PostgreSQL database before running tests.');
+
+        $parallel = Env::get('LARAVEL_PARALLEL_TESTING');
+
+        foreach ([$connection['database'] ?? null, $primaryDatabase] as $database) {
+            throw_if($testDatabase === $database || ($parallel && is_string($database) && str_starts_with($database, $testDatabase.'_test_')), RuntimeException::class, 'DB_TEST_DATABASE must be different from the primary database, including any parallel test databases.');
+        }
+
+        throw_if(Arr::hasAny($effectiveConnection, ['connect_via_database', 'direct', 'read', 'write']), RuntimeException::class, 'The PostgreSQL test connection cannot use database routing overrides.');
+
+        unset($effectiveConnection['url']);
+        $effectiveConnection['database'] = $testDatabase;
+
+        return $effectiveConnection;
     }
 }
