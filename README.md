@@ -40,3 +40,20 @@ composer test
 Lerd serves the linked site through PHP-FPM. Run `lerd vite:start` for hot reload through Lerd's host Vite worker.
 
 When PHP and Node 26 are both available in the same execution environment, `composer ci:check` runs the frontend checks and `composer test` together. Run `composer setup:configure` on its own to initialize and validate local configuration after PHP dependencies are installed.
+
+## Quality verification
+
+Final verification always runs the full suite against the dedicated `DB_TEST_DATABASE`. TIA output is only fast local feedback.
+
+| When                                              | Commands                                                                                                             |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Fast feedback while developing                    | `composer test:tia`                                                                                                  |
+| Backend implementation or refactoring is complete | `composer test`, `composer types:coverage`, `composer test:coverage`                                                 |
+| Frontend changes                                  | `npm run build`, `npm run check`, `npm run types:check` (and `npm run build:ssr` when SSR compatibility is affected) |
+| Mandatory CI                                      | `composer ci:check`                                                                                                  |
+
+`composer test:tia` runs Pest Test Impact Analysis. The first run records a dependency graph and runs every test. Later runs re-run only tests affected by changed source or test files and replay the rest from the cache. Pest ignores comment-only and whitespace-only edits. The cache lives outside the repository, under `~/.pest/tia/`; `vendor/bin/pest --baseline` prints the exact directory. Run `composer test:tia -- --fresh` to discard and rebuild the graph.
+
+`composer test` and `composer test:coverage` pass `--no-tia`, so they never replay cached results. Both coverage checks require 100% and need a local coverage driver (PCOV or Xdebug in coverage mode). CI runs `composer ci:check` without a coverage driver, TIA, coverage checks or dependency audits.
+
+With Lerd, run the Composer commands and the npm commands from the host shell as described in [Lerd](#lerd), so each runs on its own runtime.

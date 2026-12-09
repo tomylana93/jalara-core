@@ -93,10 +93,13 @@
             "@lint:check",
             "@rector:check",
             "@types:check",
-            "pest"
+            "pest --no-tia"
         ],
         "test:coverage": [
-            "pest --coverage --min=100 --compact"
+            "pest --no-tia --coverage --min=100 --compact"
+        ],
+        "test:tia": [
+            "pest --tia --compact"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
@@ -113,7 +116,8 @@
     "scripts-descriptions": {
         "setup": "Install locked dependencies, configure the local app, and build assets with Node 26 and npm.",
         "setup:prepare": "Install locked PHP dependencies and configure the local app. Use this on Lerd before running npm on the host.",
-        "setup:configure": "Initialize local configuration and verify the application PostgreSQL database."
+        "setup:configure": "Initialize local configuration and verify the application PostgreSQL database.",
+        "test:tia": "Run only tests affected by local changes through Pest TIA. Never a substitute for composer test."
     },
     "extra": {
         "laravel": {
