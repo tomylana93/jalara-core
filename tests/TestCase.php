@@ -15,9 +15,7 @@ abstract class TestCase extends BaseTestCase
     {
         $app = parent::createApplication();
 
-        if (DB::scalar('select current_database()', [], false) !== Config::get('database.test_database')) {
-            throw new RuntimeException('The PostgreSQL connection must resolve to DB_TEST_DATABASE before running tests.');
-        }
+        throw_if(DB::scalar('select current_database()', [], false) !== Config::get('database.test_database'), RuntimeException::class, 'The PostgreSQL connection must resolve to DB_TEST_DATABASE before running tests.');
 
         return $app;
     }

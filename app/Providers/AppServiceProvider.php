@@ -22,21 +22,15 @@ class AppServiceProvider extends ServiceProvider
     {
         $testing = $this->app->runningUnitTests();
 
-        if ($this->app->configurationIsCached() && ($testing || Env::get('APP_ENV') === 'testing')) {
-            throw new RuntimeException('Clear cached Laravel configuration before running tests.');
-        }
+        throw_if($this->app->configurationIsCached() && ($testing || Env::get('APP_ENV') === 'testing'), RuntimeException::class, 'Clear cached Laravel configuration before running tests.');
 
         $connection = Config::array('database.connections.pgsql');
         $effectiveConnection = (new ConfigurationUrlParser)->parseConfiguration($connection);
 
-        if (($effectiveConnection['driver'] ?? null) !== 'pgsql') {
-            throw new RuntimeException('The database connection must use PostgreSQL. Check DB_URL.');
-        }
+        throw_if(($effectiveConnection['driver'] ?? null) !== 'pgsql', RuntimeException::class, 'The database connection must use PostgreSQL. Check DB_URL.');
 
         foreach (Arr::dot(Arr::only($effectiveConnection, ['read', 'write', 'direct'])) as $key => $value) {
-            if (str_ends_with($key, '.driver') && $value !== 'pgsql') {
-                throw new RuntimeException('Database routing endpoints must use PostgreSQL. Check DB_URL.');
-            }
+            throw_if(str_ends_with($key, '.driver') && $value !== 'pgsql', RuntimeException::class, 'Database routing endpoints must use PostgreSQL. Check DB_URL.');
         }
 
         if ($testing) {
@@ -60,25 +54,17 @@ class AppServiceProvider extends ServiceProvider
         $testDatabase = Config::get('database.test_database');
         $primaryDatabase = $effectiveConnection['database'] ?? null;
 
-        if (! is_string($primaryDatabase) || trim($primaryDatabase) === '') {
-            throw new RuntimeException('Set DB_DATABASE or a PostgreSQL DB_URL to identify the primary database before running tests.');
-        }
+        throw_if(! is_string($primaryDatabase) || trim($primaryDatabase) === '', RuntimeException::class, 'Set DB_DATABASE or a PostgreSQL DB_URL to identify the primary database before running tests.');
 
-        if (! is_string($testDatabase) || trim($testDatabase) === '') {
-            throw new RuntimeException('Set DB_TEST_DATABASE to a dedicated PostgreSQL database before running tests.');
-        }
+        throw_if(! is_string($testDatabase) || trim($testDatabase) === '', RuntimeException::class, 'Set DB_TEST_DATABASE to a dedicated PostgreSQL database before running tests.');
 
         $parallel = Env::get('LARAVEL_PARALLEL_TESTING');
 
         foreach ([$connection['database'] ?? null, $primaryDatabase] as $database) {
-            if ($testDatabase === $database || ($parallel && is_string($database) && str_starts_with($database, $testDatabase.'_test_'))) {
-                throw new RuntimeException('DB_TEST_DATABASE must be different from the primary database, including any parallel test databases.');
-            }
+            throw_if($testDatabase === $database || ($parallel && is_string($database) && str_starts_with($database, $testDatabase.'_test_')), RuntimeException::class, 'DB_TEST_DATABASE must be different from the primary database, including any parallel test databases.');
         }
 
-        if (Arr::hasAny($effectiveConnection, ['connect_via_database', 'direct', 'read', 'write'])) {
-            throw new RuntimeException('The PostgreSQL test connection cannot use database routing overrides.');
-        }
+        throw_if(Arr::hasAny($effectiveConnection, ['connect_via_database', 'direct', 'read', 'write']), RuntimeException::class, 'The PostgreSQL test connection cannot use database routing overrides.');
 
         unset($effectiveConnection['url']);
         $effectiveConnection['database'] = $testDatabase;

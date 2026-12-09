@@ -50,9 +50,7 @@ test('unsafe testing database configuration stops application bootstrap', functi
 test('a cached production configuration stops test application bootstrap', function () {
     $cache = tmpfile();
 
-    if ($cache === false) {
-        throw new RuntimeException('Could not create a temporary configuration cache.');
-    }
+    throw_if($cache === false, RuntimeException::class, 'Could not create a temporary configuration cache.');
 
     try {
         fwrite($cache, '<?php return '.var_export([
