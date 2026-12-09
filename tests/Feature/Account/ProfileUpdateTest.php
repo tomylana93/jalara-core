@@ -126,3 +126,39 @@ test('correct password must be provided to delete account', function () {
 
     expect($user->fresh())->not->toBeNull();
 });
+
+test('deleted account is not re-persisted when the user has a remember token', function () {
+    $user = User::factory()->create(['remember_token' => 'existing-token']);
+
+    $this->actingAs($user)
+        ->delete(route('profile.destroy'), ['password' => 'password'])
+        ->assertRedirect(route('home'));
+
+    $this->assertGuest();
+    expect(User::query()->whereKey($user->id)->exists())->toBeFalse();
+});
+
+test('failed account deletion keeps the user signed in', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->from(route('profile.edit'))
+        ->delete(route('profile.destroy'), ['password' => 'wrong-password'])
+        ->assertSessionHasErrors('password');
+
+    $this->assertAuthenticatedAs($user);
+});
+
+test('unverified users can update their profile but cannot delete their account', function () {
+    $user = User::factory()->unverified()->create();
+
+    $this->actingAs($user)
+        ->patch(route('profile.update'), ['name' => 'Name', 'email' => $user->email])
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($user)
+        ->delete(route('profile.destroy'), ['password' => 'password'])
+        ->assertRedirect(route('verification.notice'));
+
+    expect($user->fresh())->not->toBeNull();
+});

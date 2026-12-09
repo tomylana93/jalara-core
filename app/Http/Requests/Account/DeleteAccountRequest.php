@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Requests\Settings;
+namespace App\Http\Requests\Account;
 
+use App\Concerns\PasswordValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Laravel\Fortify\InteractsWithTwoFactorState;
 
-class TwoFactorAuthenticationRequest extends FormRequest
+class DeleteAccountRequest extends FormRequest
 {
-    use InteractsWithTwoFactorState;
+    use PasswordValidationRules;
 
     /**
      * Get the validation rules that apply to the request.
@@ -19,6 +19,8 @@ class TwoFactorAuthenticationRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [];
+        return [
+            'password' => $this->currentPasswordRules(),
+        ];
     }
 }

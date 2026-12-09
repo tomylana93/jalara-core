@@ -20,12 +20,14 @@ trait PasswordValidationRules
     }
 
     /**
-     * Get the validation rules used to validate the current password.
+     * Get the structural rules for a submitted current password.
+     *
+     * The credential itself is verified by the Account Action against its explicit actor.
      *
      * @return array<int, Password|ValidationRule|array<mixed>|string>
      */
     protected function currentPasswordRules(): array
     {
-        return ['required', 'string', 'current_password'];
+        return ['required', 'string'];
     }
 }
