@@ -72,6 +72,8 @@ export default defineConfig({
             'resources/js/components/ui/*',
             'resources/views/mail/*',
             '.lerd.yaml',
+            '.ai/rules/**',
+            'boost.json',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],
