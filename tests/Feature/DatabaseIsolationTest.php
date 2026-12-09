@@ -47,6 +47,13 @@ test('unsafe testing database configuration stops application bootstrap', functi
     'unsupported routing driver' => [['DB_URL' => 'postgresql://127.0.0.1/other?direct%5Bdriver%5D=mysql'], 'routing endpoints must use PostgreSQL'],
 ]);
 
+test('configured read and write endpoints must use PostgreSQL', function () {
+    Config::set('database.connections.pgsql.write', ['driver' => 'mysql']);
+
+    expect(fn () => new AppServiceProvider(app())->register())
+        ->toThrow(RuntimeException::class, 'Database routing endpoints must use PostgreSQL.');
+});
+
 test('a cached production configuration stops test application bootstrap', function () {
     $cache = tmpfile();
 
