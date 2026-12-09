@@ -9,6 +9,8 @@ return RectorConfig::configure()
     ->withPaths([
         __DIR__.'/tests',
     ])
+    ->withComposerBased(laravel: true)
+    ->withPhpSets(php85: true)
     ->withSets([
         PestSetList::CODING_STYLE,
     ]);
