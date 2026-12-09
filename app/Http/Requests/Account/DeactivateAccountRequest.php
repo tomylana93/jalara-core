@@ -8,7 +8,7 @@ use App\Concerns\PasswordValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
-class DeleteAccountRequest extends FormRequest
+class DeactivateAccountRequest extends FormRequest
 {
     use PasswordValidationRules;
 

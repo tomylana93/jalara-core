@@ -10,3 +10,6 @@ Approved architecture contract. Keep Laravel's standard layers and group code by
 
 ## Role-derived authorization
 Approved architecture contract. Users may hold multiple roles; effective permissions are the union of the permissions granted by those roles. Do not add direct user permission grants, per-user permission overrides or role-name authorization bypasses. Authorize on the server with Policies or Gates; hiding a UI action is never the authorization check.
+
+## Account status lifecycle and active-only authentication
+`App\Enums\Identity\UserStatus` (`Active`, `Deactivated`, `Disabled`) is the account lifecycle. `status` is never mass assignable; change it only through an Action using a conditional update (`where status = Active`) so concurrent transitions cannot overwrite `Disabled`. Accounts are never deleted by self-service and SoftDeletes are not used; self-deactivation is `Account\DeactivateAccount`. Only active accounts may authenticate: the `active-eloquent` user provider (`App\Auth\ActiveUserProvider`) scopes credentials, restored sessions and remember-me, and `Passkeys::authorizeLoginUsing` guards passkey login. Do not bypass the provider with direct `User::find()` for authentication. Password reset and email verification never change status. Administrative disabling, reactivation and session management belong to the Identity domain (M3).

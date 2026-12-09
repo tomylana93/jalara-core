@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Identity\UserStatus;
 use App\Models\User;
 
 test('mass assignment excludes protected user attributes', function () {
@@ -9,9 +10,11 @@ test('mass assignment excludes protected user attributes', function () {
         'name' => 'Superadmin',
         'email' => 'superadmin@jalara.dev',
         'email_verified_at' => '2026-01-01 00:00:00',
+        'status' => UserStatus::Disabled->value,
     ]);
 
-    expect($user->getAttributes())->toBe([
+    expect($user->getAttributes())->toEqual([
+        'status' => UserStatus::Active->value,
         'name' => 'Superadmin',
         'email' => 'superadmin@jalara.dev',
     ]);

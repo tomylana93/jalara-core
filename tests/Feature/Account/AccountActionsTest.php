@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
-use App\Actions\Account\DeleteAccount;
+use App\Actions\Account\DeactivateAccount;
 use App\Actions\Account\UpdatePassword;
 use App\Actions\Account\UpdateProfile;
+use App\Enums\Identity\UserStatus;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -72,26 +74,48 @@ test('update password rejects an incorrect current password without http', funct
         ->and($user->refresh()->password)->toBe($hash);
 });
 
-test('delete account removes the user and their passkeys', function () {
+test('deactivate account transitions an active user and preserves the record and passkeys', function () {
     $user = User::factory()->create();
+    $hash = $user->password;
     Passkey::unguarded(fn () => $user->passkeys()->create([
         'name' => 'Key',
         'credential_id' => 'cred-1',
         'credential' => [],
     ]));
 
-    resolve(DeleteAccount::class)->handle($user, 'password');
+    resolve(DeactivateAccount::class)->handle($user, 'password');
 
-    expect($user->fresh())->toBeNull()
-        ->and(Passkey::query()->count())->toBe(0);
+    expect($user->status)->toBe(UserStatus::Deactivated)
+        ->and($user->fresh()->status)->toBe(UserStatus::Deactivated)
+        ->and($user->fresh()->password)->toBe($hash)
+        ->and(Passkey::query()->count())->toBe(1);
 });
 
-test('delete account rejects an incorrect password without http', function () {
+test('deactivate account rejects an incorrect password without http', function () {
     $user = User::factory()->create();
 
-    expect(fn () => resolve(DeleteAccount::class)->handle($user, 'wrong-password'))
+    expect(fn () => resolve(DeactivateAccount::class)->handle($user, 'wrong-password'))
         ->toThrow(function (ValidationException $exception) {
             expect($exception->errors())->toHaveKey('password');
         })
-        ->and($user->fresh())->not->toBeNull();
+        ->and($user->fresh()->status)->toBe(UserStatus::Active);
+});
+
+test('deactivate account never overwrites a concurrently disabled account', function () {
+    $user = User::factory()->create();
+
+    User::query()->whereKey($user->id)->update(['status' => UserStatus::Disabled]);
+
+    expect($user->status)->toBe(UserStatus::Active)
+        ->and(fn () => resolve(DeactivateAccount::class)->handle($user, 'password'))
+        ->toThrow(AuthorizationException::class)
+        ->and($user->fresh()->status)->toBe(UserStatus::Disabled);
+});
+
+test('deactivate account does not transition an already deactivated account', function () {
+    $user = User::factory()->deactivated()->create();
+
+    expect(fn () => resolve(DeactivateAccount::class)->handle($user, 'password'))
+        ->toThrow(AuthorizationException::class)
+        ->and($user->fresh()->status)->toBe(UserStatus::Deactivated);
 });

@@ -25,8 +25,8 @@ const passwordInput = useTemplateRef('passwordInput');
     <div class="space-y-6">
         <Heading
             variant="small"
-            title="Delete account"
-            description="Delete your account and all of its resources"
+            title="Deactivate account"
+            description="Stop using your account without deleting your data"
         />
         <div
             class="space-y-4 rounded-lg border border-red-100 bg-red-50 p-4 dark:border-red-200/10 dark:bg-red-700/10"
@@ -34,18 +34,22 @@ const passwordInput = useTemplateRef('passwordInput');
             <div class="relative space-y-0.5 text-red-600 dark:text-red-100">
                 <p class="font-medium">Warning</p>
                 <p class="text-sm">
-                    Please proceed with caution, this cannot be undone.
+                    You will be signed out on every device and will not be able
+                    to sign in again until an administrator reactivates your
+                    account.
                 </p>
             </div>
             <Dialog>
                 <DialogTrigger as-child>
-                    <Button variant="destructive" data-test="delete-user-button"
-                        >Delete account</Button
+                    <Button
+                        variant="destructive"
+                        data-test="deactivate-account-button"
+                        >Deactivate account</Button
                     >
                 </DialogTrigger>
                 <DialogContent>
                     <Form
-                        v-bind="ProfileController.destroy.form()"
+                        v-bind="ProfileController.deactivate.form()"
                         reset-on-success
                         @error="() => passwordInput?.focus()"
                         :options="{
@@ -56,15 +60,13 @@ const passwordInput = useTemplateRef('passwordInput');
                     >
                         <DialogHeader class="space-y-3">
                             <DialogTitle
-                                >Are you sure you want to delete your
+                                >Are you sure you want to deactivate your
                                 account?</DialogTitle
                             >
                             <DialogDescription>
-                                Once your account is deleted, all of its
-                                resources and data will also be permanently
-                                deleted. Please enter your password to confirm
-                                you would like to permanently delete your
-                                account.
+                                Your account and data are kept, but you will be
+                                signed out and blocked from signing in. Please
+                                enter your password to confirm.
                             </DialogDescription>
                         </DialogHeader>
 
@@ -100,9 +102,9 @@ const passwordInput = useTemplateRef('passwordInput');
                                 type="submit"
                                 variant="destructive"
                                 :disabled="processing"
-                                data-test="confirm-delete-user-button"
+                                data-test="confirm-deactivate-account-button"
                             >
-                                Delete account
+                                Deactivate account
                             </Button>
                         </DialogFooter>
                     </Form>

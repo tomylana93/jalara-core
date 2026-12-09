@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Enums\Identity\UserStatus;
 use App\Models\User;
+use Illuminate\Support\Facades\Route;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
@@ -93,63 +95,94 @@ test('email verification status is unchanged when the email address is unchanged
     expect($user->refresh()->email_verified_at)->not->toBeNull();
 });
 
-test('user can delete their account', function () {
+test('user can deactivate their account and is signed out', function () {
     $user = User::factory()->create();
 
-    $response = $this
+    $this
         ->actingAs($user)
-        ->delete(route('profile.destroy'), [
-            'password' => 'password',
-        ]);
-
-    $response
+        ->post(route('profile.deactivate'), ['password' => 'password'])
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('home'));
 
     $this->assertGuest();
-    expect($user->fresh())->toBeNull();
+    expect($user->fresh())->not->toBeNull()
+        ->and($user->fresh()->status)->toBe(UserStatus::Deactivated);
 });
 
-test('correct password must be provided to delete account', function () {
+test('deactivation regenerates the session and csrf token', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user)->withSession(['marker' => 'kept?']);
+    $token = session()->token();
+
+    $this->post(route('profile.deactivate'), ['password' => 'password']);
+
+    expect(session()->has('marker'))->toBeFalse()
+        ->and(session()->token())->not->toBe($token);
+});
+
+test('deactivation cycles the remember token so other devices lose remember-me access', function () {
+    $user = User::factory()->create(['remember_token' => 'existing-token']);
+
+    $this->actingAs($user)
+        ->post(route('profile.deactivate'), ['password' => 'password'])
+        ->assertRedirect(route('home'));
+
+    expect($user->fresh()->remember_token)->not->toBe('existing-token')
+        ->and($user->fresh()->status)->toBe(UserStatus::Deactivated);
+});
+
+test('correct password must be provided to deactivate account', function () {
     $user = User::factory()->create();
 
-    $response = $this
+    $this
         ->actingAs($user)
         ->from(route('profile.edit'))
-        ->delete(route('profile.destroy'), [
-            'password' => 'wrong-password',
-        ]);
-
-    $response
+        ->post(route('profile.deactivate'), ['password' => 'wrong-password'])
         ->assertSessionHasErrors('password')
         ->assertRedirect(route('profile.edit'));
+
+    $this->assertAuthenticatedAs($user);
+    expect($user->fresh()->status)->toBe(UserStatus::Active);
+});
+
+test('deactivation of a concurrently disabled account is forbidden and keeps it disabled', function () {
+    $user = User::factory()->create();
+    User::query()->whereKey($user->id)->update(['status' => UserStatus::Disabled]);
+
+    $this->actingAs($user)
+        ->post(route('profile.deactivate'), ['password' => 'password'])
+        ->assertForbidden();
+
+    expect($user->fresh()->status)->toBe(UserStatus::Disabled);
+});
+
+test('deactivation attempts are throttled', function () {
+    $user = User::factory()->create();
+
+    foreach (range(1, 6) as $attempt) {
+        $this->actingAs($user)->post(route('profile.deactivate'), ['password' => 'wrong-password']);
+    }
+
+    $this->actingAs($user)
+        ->post(route('profile.deactivate'), ['password' => 'password'])
+        ->assertTooManyRequests();
+
+    expect($user->fresh()->status)->toBe(UserStatus::Active);
+});
+
+test('no self-deletion route exists', function () {
+    expect(Route::has('profile.destroy'))->toBeFalse();
+
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->delete('/settings/profile', ['password' => 'password'])
+        ->assertStatus(405);
 
     expect($user->fresh())->not->toBeNull();
 });
 
-test('deleted account is not re-persisted when the user has a remember token', function () {
-    $user = User::factory()->create(['remember_token' => 'existing-token']);
-
-    $this->actingAs($user)
-        ->delete(route('profile.destroy'), ['password' => 'password'])
-        ->assertRedirect(route('home'));
-
-    $this->assertGuest();
-    expect(User::query()->whereKey($user->id)->exists())->toBeFalse();
-});
-
-test('failed account deletion keeps the user signed in', function () {
-    $user = User::factory()->create();
-
-    $this->actingAs($user)
-        ->from(route('profile.edit'))
-        ->delete(route('profile.destroy'), ['password' => 'wrong-password'])
-        ->assertSessionHasErrors('password');
-
-    $this->assertAuthenticatedAs($user);
-});
-
-test('unverified users can update their profile but cannot delete their account', function () {
+test('unverified users can update their profile but cannot deactivate their account', function () {
     $user = User::factory()->unverified()->create();
 
     $this->actingAs($user)
@@ -157,8 +190,8 @@ test('unverified users can update their profile but cannot delete their account'
         ->assertSessionHasNoErrors();
 
     $this->actingAs($user)
-        ->delete(route('profile.destroy'), ['password' => 'password'])
+        ->post(route('profile.deactivate'), ['password' => 'password'])
         ->assertRedirect(route('verification.notice'));
 
-    expect($user->fresh())->not->toBeNull();
+    expect($user->fresh()->status)->toBe(UserStatus::Active);
 });

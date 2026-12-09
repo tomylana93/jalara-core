@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Account;
 
-use App\Actions\Account\DeleteAccount;
+use App\Actions\Account\DeactivateAccount;
 use App\Actions\Account\UpdateProfile;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Account\DeleteAccountRequest;
+use App\Http\Requests\Account\DeactivateAccountRequest;
 use App\Http\Requests\Account\UpdateProfileRequest;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
@@ -46,14 +46,14 @@ class ProfileController extends Controller
     }
 
     /**
-     * Delete the user's profile.
+     * Deactivate the user's own account and end their session.
      */
-    public function destroy(DeleteAccountRequest $request, DeleteAccount $deleteAccount): RedirectResponse
+    public function deactivate(DeactivateAccountRequest $request, DeactivateAccount $deactivateAccount): RedirectResponse
     {
-        $deleteAccount->handle($request->user(), $request->safe()->string('password')->toString());
+        $deactivateAccount->handle($request->user(), $request->safe()->string('password')->toString());
 
-        // logout() would cycle the remember token and re-save (re-insert) the deleted user.
-        Auth::logoutCurrentDevice();
+        // Cycles the remember token, which invalidates remember-me cookies on other devices.
+        Auth::logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
