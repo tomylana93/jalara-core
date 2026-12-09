@@ -11,5 +11,5 @@ enum UserStatus: string
 {
     case Active = 'active';
     case Deactivated = 'deactivated';
-    case Disabled = 'disabled';
+    case Suspended = 'suspended';
 }

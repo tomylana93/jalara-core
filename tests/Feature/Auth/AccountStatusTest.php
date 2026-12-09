@@ -4,16 +4,20 @@ declare(strict_types=1);
 
 use App\Enums\Identity\UserStatus;
 use App\Models\User;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
+use Laravel\Fortify\Events\ValidTwoFactorAuthenticationCodeProvided;
 use Laravel\Fortify\Features;
 use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Passkeys;
@@ -66,14 +70,14 @@ test('the database rejects invalid status values', function () {
 test('status is not mass assignable', function () {
     $user = User::factory()->create();
 
-    $user->fill(['status' => UserStatus::Disabled->value])->save();
+    $user->fill(['status' => UserStatus::Suspended->value])->save();
 
     expect($user->fresh()->status)->toBe(UserStatus::Active);
 });
 
 test('every status value is stable', function () {
     expect(collect(UserStatus::cases())->mapWithKeys(fn (UserStatus $status) => [$status->name => $status->value])->all())
-        ->toBe(['Active' => 'active', 'Deactivated' => 'deactivated', 'Disabled' => 'disabled']);
+        ->toBe(['Active' => 'active', 'Deactivated' => 'deactivated', 'Suspended' => 'suspended']);
 });
 
 test('active users can sign in with a password', function () {
@@ -94,7 +98,7 @@ test('non-active users cannot sign in with a correct password', function (UserSt
 
     $this->assertGuest();
     expect($user->fresh()->status)->toBe($status);
-})->with([UserStatus::Deactivated, UserStatus::Disabled]);
+})->with([UserStatus::Deactivated, UserStatus::Suspended]);
 
 test('non-active users with two-factor authentication get no challenge session', function () {
     Features::twoFactorAuthentication(['confirm' => true, 'confirmPassword' => true]);
@@ -107,22 +111,42 @@ test('non-active users with two-factor authentication get no challenge session',
     expect(session()->has('login.id'))->toBeFalse();
 });
 
-test('a user deactivated during the two-factor challenge does not keep access', function () {
+test('an account that stops being active during the two-factor challenge is rejected immediately', function (UserStatus $status, array $answer) {
     Features::twoFactorAuthentication(['confirm' => true, 'confirmPassword' => true]);
     $user = User::factory()->withTwoFactor()->create();
 
     $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
         ->assertRedirect(route('two-factor.login'));
 
-    User::query()->whereKey($user->id)->update(['status' => UserStatus::Deactivated]);
+    User::query()->whereKey($user->id)->update(['status' => $status]);
+    Event::fake();
 
-    $this->post(route('two-factor.login.store'), ['recovery_code' => 'recovery-code-1']);
+    $this->post(route('two-factor.login.store'), $answer)
+        ->assertRedirect(route('two-factor.login'))
+        ->assertSessionHasErrors();
+    $this->get(route('two-factor.login'))->assertRedirect(route('login'));
 
-    // The test app reuses one guard instance; a real follow-up request starts with a fresh one.
-    Auth::forgetGuards();
-
-    $this->get(route('dashboard'))->assertRedirect(route('login'));
     $this->assertGuest();
+    Event::assertNotDispatched(Login::class);
+    Event::assertNotDispatched(ValidTwoFactorAuthenticationCodeProvided::class);
+    Event::assertNotDispatched(TwoFactorAuthenticationFailed::class);
+    expect($user->fresh()->recoveryCodes())->toBe(['recovery-code-1']);
+})->with([UserStatus::Deactivated, UserStatus::Suspended])->with([
+    'recovery code' => [['recovery_code' => 'recovery-code-1']],
+    'authentication code' => [['code' => '123456']],
+]);
+
+test('an active user completes the two-factor challenge with a recovery code', function () {
+    Features::twoFactorAuthentication(['confirm' => true, 'confirmPassword' => true]);
+    $user = User::factory()->withTwoFactor()->create();
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+
+    $this->post(route('two-factor.login.store'), ['recovery_code' => 'recovery-code-1'])
+        ->assertRedirect(route('dashboard', absolute: false));
+
+    $this->assertAuthenticatedAs($user);
+    expect($user->fresh()->recoveryCodes())->not->toContain('recovery-code-1');
 });
 
 test('an active session is resolved from the session store', function () {
@@ -142,7 +166,7 @@ test('existing sessions of non-active users are denied authenticated access', fu
         ->assertRedirect(route('login'));
 
     $this->assertGuest();
-})->with([UserStatus::Deactivated, UserStatus::Disabled]);
+})->with([UserStatus::Deactivated, UserStatus::Suspended]);
 
 test('remember-me cookies authenticate active users only', function (UserStatus $status, bool $authenticated) {
     $user = User::factory()->create(['remember_token' => 'remember-token']);
@@ -156,7 +180,7 @@ test('remember-me cookies authenticate active users only', function (UserStatus 
 })->with([
     'active' => [UserStatus::Active, true],
     'deactivated' => [UserStatus::Deactivated, false],
-    'disabled' => [UserStatus::Disabled, false],
+    'suspended' => [UserStatus::Suspended, false],
 ]);
 
 test('only active accounts may sign in with a passkey', function (UserStatus $status, bool $allowed) {
@@ -172,7 +196,7 @@ test('only active accounts may sign in with a passkey', function (UserStatus $st
 })->with([
     'active' => [UserStatus::Active, true],
     'deactivated' => [UserStatus::Deactivated, false],
-    'disabled' => [UserStatus::Disabled, false],
+    'suspended' => [UserStatus::Suspended, false],
 ]);
 
 test('password reset does not reactivate or reach non-active accounts', function (UserStatus $status) {
@@ -192,7 +216,7 @@ test('password reset does not reactivate or reach non-active accounts', function
     Notification::assertNotSentTo($user, ResetPassword::class);
     expect($user->fresh()->status)->toBe($status)
         ->and(Hash::check('password', $user->fresh()->password))->toBeTrue();
-})->with([UserStatus::Deactivated, UserStatus::Disabled]);
+})->with([UserStatus::Deactivated, UserStatus::Suspended]);
 
 test('signed email verification links cannot reactivate or verify non-active accounts', function (UserStatus $status) {
     $user = User::factory()->unverified()->create();
@@ -206,7 +230,7 @@ test('signed email verification links cannot reactivate or verify non-active acc
 
     expect($user->fresh()->status)->toBe($status)
         ->and($user->fresh()->email_verified_at)->toBeNull();
-})->with([UserStatus::Deactivated, UserStatus::Disabled]);
+})->with([UserStatus::Deactivated, UserStatus::Suspended]);
 
 test('signed email verification links work with uuid identifiers for active users', function () {
     $user = User::factory()->unverified()->create();

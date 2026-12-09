@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Resolves only active accounts, so credentials, restored sessions and remember-me cookies of
- * deactivated or disabled users are treated as unauthenticated.
+ * deactivated or suspended users are treated as unauthenticated.
  */
 class ActiveUserProvider extends EloquentUserProvider
 {

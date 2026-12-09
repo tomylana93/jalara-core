@@ -61,12 +61,12 @@ class UserFactory extends Factory
     }
 
     /**
-     * Indicate that an administrator disabled the account.
+     * Indicate that an administrator suspended the account.
      */
-    public function disabled(): static
+    public function suspended(): static
     {
         return $this->state(fn (array $attributes) => [
-            'status' => UserStatus::Disabled,
+            'status' => UserStatus::Suspended,
         ]);
     }
 

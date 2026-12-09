@@ -26,12 +26,11 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        $statuses = implode(', ', array_map(
-            fn (UserStatus $status): string => "'{$status->value}'",
-            UserStatus::cases(),
-        ));
-
-        DB::statement("alter table users add constraint users_status_check check (status in ({$statuses}))");
+        DB::statement("
+            ALTER TABLE users
+            ADD CONSTRAINT users_status_check
+            CHECK (status IN ('active', 'deactivated', 'suspended'))
+        ");
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
             $table->string('email')->primary();

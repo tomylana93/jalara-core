@@ -101,15 +101,15 @@ test('deactivate account rejects an incorrect password without http', function (
         ->and($user->fresh()->status)->toBe(UserStatus::Active);
 });
 
-test('deactivate account never overwrites a concurrently disabled account', function () {
+test('deactivate account never overwrites a concurrently suspended account', function () {
     $user = User::factory()->create();
 
-    User::query()->whereKey($user->id)->update(['status' => UserStatus::Disabled]);
+    User::query()->whereKey($user->id)->update(['status' => UserStatus::Suspended]);
 
     expect($user->status)->toBe(UserStatus::Active)
         ->and(fn () => resolve(DeactivateAccount::class)->handle($user, 'password'))
         ->toThrow(AuthorizationException::class)
-        ->and($user->fresh()->status)->toBe(UserStatus::Disabled);
+        ->and($user->fresh()->status)->toBe(UserStatus::Suspended);
 });
 
 test('deactivate account does not transition an already deactivated account', function () {

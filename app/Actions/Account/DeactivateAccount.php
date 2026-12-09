@@ -17,7 +17,7 @@ final readonly class DeactivateAccount
      * Deactivate the actor's own account after verifying their password.
      *
      * The record, credentials, passkeys and related data are preserved. The transition is a single
-     * conditional update, so a concurrently disabled account is never overwritten. Callers that hold
+     * conditional update, so a concurrently suspended account is never overwritten. Callers that hold
      * a session must end it afterwards.
      *
      * @throws ValidationException when the password is incorrect

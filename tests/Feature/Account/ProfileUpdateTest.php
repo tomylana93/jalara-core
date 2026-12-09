@@ -145,15 +145,15 @@ test('correct password must be provided to deactivate account', function () {
     expect($user->fresh()->status)->toBe(UserStatus::Active);
 });
 
-test('deactivation of a concurrently disabled account is forbidden and keeps it disabled', function () {
+test('deactivation of a concurrently suspended account is forbidden and keeps it suspended', function () {
     $user = User::factory()->create();
-    User::query()->whereKey($user->id)->update(['status' => UserStatus::Disabled]);
+    User::query()->whereKey($user->id)->update(['status' => UserStatus::Suspended]);
 
     $this->actingAs($user)
         ->post(route('profile.deactivate'), ['password' => 'password'])
         ->assertForbidden();
 
-    expect($user->fresh()->status)->toBe(UserStatus::Disabled);
+    expect($user->fresh()->status)->toBe(UserStatus::Suspended);
 });
 
 test('deactivation attempts are throttled', function () {
