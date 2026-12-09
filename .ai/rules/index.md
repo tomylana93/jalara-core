@@ -12,8 +12,10 @@ Before planning or editing, check every row for a glob matching the file's path 
 | ** | .ai/rules/general.md |
 | app/Http/** | .ai/rules/http.md |
 | resources/js/** | .ai/rules/js.md |
+| app/Http/Middleware/HandleInertiaRequests.php | .ai/rules/middleware.md |
 | database/migrations/** | .ai/rules/migrations.md |
 | app/Providers/AppServiceProvider.php | .ai/rules/providers.md |
+| routes/** | .ai/rules/routes.md |
 | tests/** | .ai/rules/tests.md |
 | resources/js/components/ui/** | .ai/rules/ui.md |
 | .github/workflows/** | .ai/rules/workflows.md |

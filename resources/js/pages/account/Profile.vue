@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { Form, Head, usePage } from '@inertiajs/vue3';
-import { Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Form, Head, Link } from '@inertiajs/vue3';
 import ProfileController from '@/actions/App/Http/Controllers/Account/ProfileController';
 import DeactivateAccount from '@/components/DeactivateAccount.vue';
 import Heading from '@/components/Heading.vue';
@@ -9,28 +7,29 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useAuthUser } from '@/composables/useAuthUser';
 import { edit } from '@/routes/profile';
 import { send } from '@/routes/verification';
 
 defineOptions({
     layout: {
         breadcrumbs: [
-            {
-                title: 'Profile settings',
-                href: edit(),
-            },
+            { title: 'Account', href: edit() },
+            { title: 'Profile', href: edit() },
         ],
     },
 });
 
-const page = usePage();
-const user = computed(() => page.props.auth.user);
+defineProps<{
+    mustVerifyEmail: boolean;
+    status?: string;
+}>();
+
+const user = useAuthUser();
 </script>
 
 <template>
-    <Head title="Profile settings" />
-
-    <h1 class="sr-only">Profile settings</h1>
+    <Head title="Profile" />
 
     <div class="flex flex-col space-y-6">
         <Heading
@@ -73,7 +72,7 @@ const user = computed(() => page.props.auth.user);
                 <InputError class="mt-2" :message="errors.email" />
             </div>
 
-            <div v-if="page.props.mustVerifyEmail && !user.email_verified_at">
+            <div v-if="mustVerifyEmail">
                 <p class="-mt-4 text-sm text-muted-foreground">
                     Your email address is unverified.
                     <Link
@@ -86,7 +85,7 @@ const user = computed(() => page.props.auth.user);
                 </p>
 
                 <div
-                    v-if="page.props.status === 'verification-link-sent'"
+                    v-if="status === 'verification-link-sent'"
                     class="mt-2 text-sm font-medium text-green-600"
                 >
                     A new verification link has been sent to your email address.

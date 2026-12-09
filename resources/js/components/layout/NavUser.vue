@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { usePage } from '@inertiajs/vue3';
 import { ChevronsUpDown } from '@lucide/vue';
-import { computed } from 'vue';
+import UserInfo from '@/components/layout/UserInfo.vue';
+import UserMenuContent from '@/components/layout/UserMenuContent.vue';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -13,11 +13,9 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
-import UserInfo from '@/components/UserInfo.vue';
-import UserMenuContent from '@/components/UserMenuContent.vue';
+import { useAuthUser } from '@/composables/useAuthUser';
 
-const page = usePage();
-const user = computed(() => page.props.auth.user);
+const user = useAuthUser();
 const { isMobile, state } = useSidebar();
 </script>
 
@@ -29,21 +27,19 @@ const { isMobile, state } = useSidebar();
                     <SidebarMenuButton
                         size="lg"
                         class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                        :aria-label="`Account menu for ${user.name}`"
                         data-test="sidebar-menu-button"
                     >
                         <UserInfo :user="user" />
-                        <ChevronsUpDown class="ml-auto size-4" />
+                        <ChevronsUpDown
+                            class="ml-auto size-4"
+                            aria-hidden="true"
+                        />
                     </SidebarMenuButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                     class="w-(--reka-dropdown-menu-trigger-width) min-w-56 rounded-lg"
-                    :side="
-                        isMobile
-                            ? 'bottom'
-                            : state === 'collapsed'
-                              ? 'left'
-                              : 'bottom'
-                    "
+                    :side="!isMobile && state === 'collapsed' ? 'right' : 'top'"
                     align="end"
                     :side-offset="4"
                 >

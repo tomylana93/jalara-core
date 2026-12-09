@@ -5,15 +5,46 @@ declare(strict_types=1);
 use App\Enums\Identity\UserStatus;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia as Assert;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
 
-    $response = $this
-        ->actingAs($user)
-        ->get(route('profile.edit'));
+    $this->actingAs($user)
+        ->get(route('profile.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('account/Profile')
+            ->where('mustVerifyEmail', false),
+        );
+});
 
-    $response->assertOk();
+test('profile page asks unverified users to verify their email', function () {
+    $user = User::factory()->unverified()->create();
+
+    $this->actingAs($user)
+        ->get(route('profile.edit'))
+        ->assertInertia(fn (Assert $page) => $page->where('mustVerifyEmail', true));
+});
+
+test('account pages are served under account and settings is not a legacy alias', function () {
+    $user = User::factory()->create();
+
+    expect(route('profile.edit', absolute: false))->toBe('/account/profile')
+        ->and(route('profile.deactivate', absolute: false))->toBe('/account/profile/deactivate')
+        ->and(route('security.edit', absolute: false))->toBe('/account/security')
+        ->and(route('user-password.update', absolute: false))->toBe('/account/password')
+        ->and(route('appearance.edit', absolute: false))->toBe('/account/appearance');
+
+    $this->actingAs($user)->get('/account')->assertRedirect('/account/profile');
+    $this->actingAs($user)->get('/settings')->assertNotFound();
+    $this->actingAs($user)->get('/settings/profile')->assertNotFound();
+});
+
+test('appearance page is displayed', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('appearance.edit'))
+        ->assertInertia(fn (Assert $page) => $page->component('account/Appearance'));
 });
 
 test('profile information can be updated', function () {
@@ -102,7 +133,8 @@ test('user can deactivate their account and is signed out', function () {
         ->actingAs($user)
         ->post(route('profile.deactivate'), ['password' => 'password'])
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('home'));
+        ->assertRedirect(route('login'))
+        ->assertSessionHas('status', 'Your account has been deactivated.');
 
     $this->assertGuest();
     expect($user->fresh())->not->toBeNull()
@@ -125,7 +157,7 @@ test('deactivation cycles the remember token so other devices lose remember-me a
 
     $this->actingAs($user)
         ->post(route('profile.deactivate'), ['password' => 'password'])
-        ->assertRedirect(route('home'));
+        ->assertRedirect(route('login'));
 
     expect($user->fresh()->remember_token)->not->toBe('existing-token')
         ->and($user->fresh()->status)->toBe(UserStatus::Deactivated);
@@ -176,7 +208,7 @@ test('no self-deletion route exists', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->delete('/settings/profile', ['password' => 'password'])
+        ->delete('/account/profile', ['password' => 'password'])
         ->assertStatus(405);
 
     expect($user->fresh())->not->toBeNull();

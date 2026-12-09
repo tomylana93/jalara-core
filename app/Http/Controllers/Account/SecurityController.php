@@ -18,7 +18,7 @@ use Laravel\Passkeys\Passkey;
 class SecurityController extends Controller
 {
     /**
-     * Show the user's security settings page.
+     * Show the user's security page.
      */
     public function edit(TwoFactorAuthenticationRequest $request): Response
     {
@@ -51,7 +51,7 @@ class SecurityController extends Controller
             $props['requiresConfirmation'] = Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm');
         }
 
-        return Inertia::render('settings/Security', $props);
+        return Inertia::render('account/Security', $props);
     }
 
     /**
