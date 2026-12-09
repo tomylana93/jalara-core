@@ -8,11 +8,7 @@
             "import_functions": false
         },
         "modifier_keywords": {
-            "elements": [
-                "const",
-                "method",
-                "property"
-            ]
+            "elements": ["const", "method", "property"]
         },
         "no_superfluous_elseif": true,
         "no_useless_else": true,
