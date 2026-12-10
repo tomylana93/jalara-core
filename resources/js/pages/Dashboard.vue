@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { ChevronRight, Palette, ShieldCheck, UserRound } from '@lucide/vue';
-import PageHeader from '@/components/layout/PageHeader.vue';
+import PageHeader from '@/components/shared/PageHeader.vue';
 import { useAuthUser } from '@/composables/useAuthUser';
 import { dashboard } from '@/routes';
 import { edit as editAppearance } from '@/routes/appearance';

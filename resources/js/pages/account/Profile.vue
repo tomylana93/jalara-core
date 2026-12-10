@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { Form, Head, Link } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import ProfileController from '@/actions/App/Http/Controllers/Account/ProfileController';
-import DeactivateAccount from '@/components/DeactivateAccount.vue';
-import Heading from '@/components/Heading.vue';
-import InputError from '@/components/InputError.vue';
+import FormField from '@/components/shared/FormField.vue';
+import SectionHeading from '@/components/shared/SectionHeading.vue';
+import StatusMessage from '@/components/shared/StatusMessage.vue';
+import TextLink from '@/components/shared/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import { useAuthUser } from '@/composables/useAuthUser';
+import DeactivateAccount from '@/features/account/DeactivateAccount.vue';
+import { focusFirstError } from '@/lib/forms';
 import { edit } from '@/routes/profile';
 import { send } from '@/routes/verification';
 
@@ -25,80 +28,95 @@ defineProps<{
     status?: string;
 }>();
 
+type ProfileForm = {
+    name: string;
+    email: string;
+};
+
 const user = useAuthUser();
+
+const form = useForm<ProfileForm>({
+    name: user.value.name,
+    email: user.value.email,
+});
+
+const submit = () =>
+    form.submit(ProfileController.update(), {
+        preserveScroll: true,
+        // Re-baseline from the server's normalized values so isDirty tracks real changes.
+        onSuccess: () =>
+            form
+                .defaults({ name: user.value.name, email: user.value.email })
+                .reset(),
+        onError: focusFirstError,
+    });
 </script>
 
 <template>
     <Head title="Profile" />
 
-    <div class="flex flex-col space-y-6">
-        <Heading
-            variant="small"
-            title="Profile"
-            description="Update your name and email address"
+    <section class="space-y-6" aria-labelledby="profile-information">
+        <SectionHeading
+            id="profile-information"
+            title="Profile information"
+            description="Your name and the email address you sign in with."
         />
 
-        <Form
-            v-bind="ProfileController.update.form()"
-            class="space-y-6"
-            v-slot="{ errors, processing }"
-        >
-            <div class="grid gap-2">
-                <Label for="name">Name</Label>
+        <form class="space-y-6" novalidate @submit.prevent="submit">
+            <FormField
+                id="name"
+                label="Name"
+                :error="form.errors.name"
+                v-slot="field"
+            >
                 <Input
-                    id="name"
-                    class="mt-1 block w-full"
+                    v-bind="field"
+                    v-model="form.name"
                     name="name"
-                    :default-value="user.name"
                     required
                     autocomplete="name"
-                    placeholder="Full name"
                 />
-                <InputError class="mt-2" :message="errors.name" />
-            </div>
+            </FormField>
 
-            <div class="grid gap-2">
-                <Label for="email">Email address</Label>
+            <FormField
+                id="email"
+                label="Email address"
+                :error="form.errors.email"
+                v-slot="field"
+            >
                 <Input
-                    id="email"
+                    v-bind="field"
+                    v-model="form.email"
                     type="email"
-                    class="mt-1 block w-full"
                     name="email"
-                    :default-value="user.email"
                     required
                     autocomplete="username"
-                    placeholder="Email address"
                 />
-                <InputError class="mt-2" :message="errors.email" />
-            </div>
+            </FormField>
 
-            <div v-if="mustVerifyEmail">
-                <p class="-mt-4 text-sm text-muted-foreground">
+            <div v-if="mustVerifyEmail" class="space-y-2">
+                <p class="text-sm text-muted-foreground">
                     Your email address is unverified.
-                    <Link
-                        :href="send()"
-                        as="button"
-                        class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
-                    >
-                        Click here to re-send the verification email.
-                    </Link>
+                    <TextLink :href="send()" as="button">
+                        Resend verification email
+                    </TextLink>
                 </p>
 
-                <div
-                    v-if="status === 'verification-link-sent'"
-                    class="mt-2 text-sm font-medium text-green-600"
-                >
+                <StatusMessage v-if="status === 'verification-link-sent'">
                     A new verification link has been sent to your email address.
-                </div>
+                </StatusMessage>
             </div>
 
-            <div class="flex items-center gap-4">
-                <Button :disabled="processing" data-test="update-profile-button"
-                    >Save</Button
-                >
-            </div>
-        </Form>
-    </div>
+            <Button
+                type="submit"
+                :disabled="form.processing || !form.isDirty"
+                data-test="update-profile-button"
+            >
+                <Spinner v-if="form.processing" />
+                Save
+            </Button>
+        </form>
+    </section>
 
     <DeactivateAccount />
 </template>

@@ -5,15 +5,14 @@ import AuthLayout from '@/layouts/AuthLayout.vue';
 import AccountLayout from '@/layouts/account/Layout.vue';
 import { initializeFlashToast } from '@/lib/flashToast';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+// VITE_APP_NAME mirrors APP_NAME, the single application identity.
+const appName = import.meta.env.VITE_APP_NAME ?? '';
 
 void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    title: (title) => [title, appName].filter(Boolean).join(' - '),
     layout: (name) => {
         switch (true) {
-            case name === 'Welcome':
-                return null;
-            case name.startsWith('auth/'):
+            case name === 'Welcome' || name.startsWith('auth/'):
                 return AuthLayout;
             case name.startsWith('account/'):
                 return [AppLayout, AccountLayout];
@@ -31,7 +30,7 @@ void createInertiaApp({
         });
     },
     progress: {
-        color: '#4B5563',
+        color: 'var(--primary)',
     },
 });
 

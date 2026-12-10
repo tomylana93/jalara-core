@@ -1,6 +1,6 @@
 import { useHttp } from '@inertiajs/vue3';
-import type { ComputedRef, Ref } from 'vue';
-import { computed, ref } from 'vue';
+import type { Ref } from 'vue';
+import { onScopeDispose, ref } from 'vue';
 import { qrCode, recoveryCodes, secretKey } from '@/routes/two-factor';
 
 export type UseTwoFactorAuthReturn = {
@@ -8,34 +8,26 @@ export type UseTwoFactorAuthReturn = {
     manualSetupKey: Ref<string | null>;
     recoveryCodesList: Ref<string[]>;
     errors: Ref<string[]>;
-    hasSetupData: ComputedRef<boolean>;
     clearSetupData: () => void;
-    clearErrors: () => void;
-    clearTwoFactorAuthData: () => void;
-    fetchQrCode: () => Promise<void>;
-    fetchSetupKey: () => Promise<void>;
     fetchSetupData: () => Promise<void>;
     fetchRecoveryCodes: () => Promise<void>;
 };
 
-const errors = ref<string[]>([]);
-const manualSetupKey = ref<string | null>(null);
-const qrCodeSvg = ref<string | null>(null);
-const recoveryCodesList = ref<string[]>([]);
-
-const hasSetupData = computed<boolean>(
-    () => qrCodeSvg.value !== null && manualSetupKey.value !== null,
-);
-
+/**
+ * Two-factor secrets fetched for one component instance. State is never
+ * shared between instances (or SSR requests) and is cleared when the owning
+ * component unmounts.
+ */
 export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
     const http = useHttp();
+    const errors = ref<string[]>([]);
+    const manualSetupKey = ref<string | null>(null);
+    const qrCodeSvg = ref<string | null>(null);
+    const recoveryCodesList = ref<string[]>([]);
 
     const fetchQrCode = async (): Promise<void> => {
         try {
-            const { svg } = (await http.submit(qrCode())) as {
-                svg: string;
-                url: string;
-            };
+            const { svg } = (await http.submit(qrCode())) as { svg: string };
 
             qrCodeSvg.value = svg;
         } catch {
@@ -60,22 +52,17 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
     const clearSetupData = (): void => {
         manualSetupKey.value = null;
         qrCodeSvg.value = null;
-        clearErrors();
-    };
-
-    const clearErrors = (): void => {
         errors.value = [];
     };
 
-    const clearTwoFactorAuthData = (): void => {
-        clearSetupData();
-        clearErrors();
-        recoveryCodesList.value = [];
+    const fetchSetupData = async (): Promise<void> => {
+        errors.value = [];
+        await Promise.all([fetchQrCode(), fetchSetupKey()]);
     };
 
     const fetchRecoveryCodes = async (): Promise<void> => {
         try {
-            clearErrors();
+            errors.value = [];
             recoveryCodesList.value = (await http.submit(
                 recoveryCodes(),
             )) as string[];
@@ -85,27 +72,17 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
         }
     };
 
-    const fetchSetupData = async (): Promise<void> => {
-        try {
-            clearErrors();
-            await Promise.all([fetchQrCode(), fetchSetupKey()]);
-        } catch {
-            qrCodeSvg.value = null;
-            manualSetupKey.value = null;
-        }
-    };
+    onScopeDispose(() => {
+        clearSetupData();
+        recoveryCodesList.value = [];
+    });
 
     return {
         qrCodeSvg,
         manualSetupKey,
         recoveryCodesList,
         errors,
-        hasSetupData,
         clearSetupData,
-        clearErrors,
-        clearTwoFactorAuthData,
-        fetchQrCode,
-        fetchSetupKey,
         fetchSetupData,
         fetchRecoveryCodes,
     };

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { usePasskeyRegister } from '@laravel/passkeys/vue';
 import { ref } from 'vue';
-import InputError from '@/components/InputError.vue';
+import FormField from '@/components/shared/FormField.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 
 const emit = defineEmits<{
     success: [];
@@ -70,29 +70,31 @@ const handleCancel = () => {
 
     <form
         v-else
+        class="space-y-4 rounded-lg border p-4"
+        novalidate
         @submit="handleSubmit"
-        class="space-y-4 rounded-lg border border-border bg-muted/50 p-4"
     >
-        <div class="grid gap-2">
-            <Label for="passkey-name">Passkey name</Label>
+        <FormField
+            id="passkey-name"
+            label="Passkey name"
+            description="A name helps you identify this passkey later."
+            :error="error ?? undefined"
+            v-slot="field"
+        >
             <Input
-                id="passkey-name"
-                type="text"
+                v-bind="field"
                 v-model="name"
+                type="text"
+                required
                 placeholder="e.g., MacBook Pro, iPhone"
-                class="mt-1 block w-full border-foreground/20"
                 v-focus
             />
-            <p class="text-xs text-muted-foreground">
-                A name helps you identify this passkey later.
-            </p>
-        </div>
-
-        <InputError v-if="error" :message="error" />
+        </FormField>
 
         <div class="flex gap-2">
             <Button type="submit" :disabled="isLoading || !name.trim()">
-                {{ isLoading ? 'Registering...' : 'Register passkey' }}
+                <Spinner v-if="isLoading" />
+                Register passkey
             </Button>
             <Button type="button" variant="ghost" @click="handleCancel">
                 Cancel

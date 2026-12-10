@@ -2,9 +2,9 @@
 import { router } from '@inertiajs/vue3';
 import { KeyRound } from '@lucide/vue';
 import type { Passkey } from '@/types/auth';
-import Heading from '@/components/Heading.vue';
-import PasskeyItem from '@/components/PasskeyItem.vue';
-import PasskeyRegister from '@/components/PasskeyRegister.vue';
+import SectionHeading from '@/components/shared/SectionHeading.vue';
+import PasskeyItem from '@/features/account/PasskeyItem.vue';
+import PasskeyRegister from '@/features/account/PasskeyRegister.vue';
 import { destroy } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyRegistrationController';
 
 export type Props = {
@@ -30,11 +30,15 @@ const handleRegisterSuccess = () => {
 </script>
 
 <template>
-    <div v-if="canManagePasskeys" class="space-y-6">
-        <Heading
-            variant="small"
+    <section
+        v-if="canManagePasskeys"
+        class="space-y-6"
+        aria-labelledby="passkeys"
+    >
+        <SectionHeading
+            id="passkeys"
             title="Passkeys"
-            description="Manage your passkeys for passwordless sign-in"
+            description="Sign in without a password using your device's screen lock or a security key."
         />
 
         <div class="overflow-hidden rounded-lg border border-border">
@@ -49,9 +53,12 @@ const handleRegisterSuccess = () => {
 
             <div v-else class="p-8 text-center">
                 <div
-                    class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-muted"
+                    class="mx-auto mb-4 flex size-12 items-center justify-center rounded-lg bg-muted"
                 >
-                    <KeyRound class="h-7 w-7 text-muted-foreground" />
+                    <KeyRound
+                        class="size-6 text-muted-foreground"
+                        aria-hidden="true"
+                    />
                 </div>
                 <p class="font-medium">No passkeys yet</p>
                 <p class="mt-1 text-sm text-muted-foreground">
@@ -61,5 +68,5 @@ const handleRegisterSuccess = () => {
         </div>
 
         <PasskeyRegister @success="handleRegisterSuccess" />
-    </div>
+    </section>
 </template>

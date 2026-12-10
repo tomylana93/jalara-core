@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Form } from '@inertiajs/vue3';
 import { Eye, EyeOff, LockKeyhole, RefreshCw } from '@lucide/vue';
-import { nextTick, onMounted, ref, useTemplateRef } from 'vue';
-import AlertError from '@/components/AlertError.vue';
+import { nextTick, ref, useTemplateRef } from 'vue';
+import AlertError from '@/components/shared/AlertError.vue';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -11,7 +11,8 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { useTwoFactorAuth } from '@/composables/useTwoFactorAuth';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useTwoFactorAuth } from '@/features/account/useTwoFactorAuth';
 import { regenerateRecoveryCodes } from '@/routes/two-factor';
 
 const { recoveryCodesList, fetchRecoveryCodes, errors } = useTwoFactorAuth();
@@ -19,30 +20,26 @@ const isRecoveryCodesVisible = ref<boolean>(false);
 const recoveryCodeSectionRef = useTemplateRef('recoveryCodeSectionRef');
 
 const toggleRecoveryCodesVisibility = async () => {
-    if (!isRecoveryCodesVisible.value && !recoveryCodesList.value.length) {
-        await fetchRecoveryCodes();
-    }
-
     isRecoveryCodesVisible.value = !isRecoveryCodesVisible.value;
 
-    if (isRecoveryCodesVisible.value) {
-        await nextTick();
-        recoveryCodeSectionRef.value?.scrollIntoView({ behavior: 'smooth' });
-    }
-};
+    if (!isRecoveryCodesVisible.value) {
+        recoveryCodesList.value = [];
 
-onMounted(async () => {
-    if (!recoveryCodesList.value.length) {
-        await fetchRecoveryCodes();
+        return;
     }
-});
+
+    await fetchRecoveryCodes();
+    await nextTick();
+    recoveryCodeSectionRef.value?.scrollIntoView({ block: 'nearest' });
+};
 </script>
 
 <template>
     <Card class="w-full">
         <CardHeader>
             <CardTitle class="flex gap-3">
-                <LockKeyhole class="size-4" />2FA recovery codes
+                <LockKeyhole class="size-4" aria-hidden="true" />2FA recovery
+                codes
             </CardTitle>
             <CardDescription>
                 Recovery codes let you regain access if you lose your 2FA
@@ -57,6 +54,7 @@ onMounted(async () => {
                     <component
                         :is="isRecoveryCodesVisible ? EyeOff : Eye"
                         class="size-4"
+                        aria-hidden="true"
                     />
                     {{ isRecoveryCodesVisible ? 'Hide' : 'View' }} recovery
                     codes
@@ -75,18 +73,12 @@ onMounted(async () => {
                         type="submit"
                         :disabled="processing"
                     >
-                        <RefreshCw /> Regenerate codes
+                        <RefreshCw aria-hidden="true" /> Regenerate codes
                     </Button>
                 </Form>
             </div>
-            <div
-                :class="[
-                    'relative overflow-hidden transition-all duration-300',
-                    isRecoveryCodesVisible
-                        ? 'h-auto opacity-100'
-                        : 'h-0 opacity-0',
-                ]"
-            >
+            <!-- Codes are only fetched and rendered while shown. -->
+            <div v-if="isRecoveryCodesVisible">
                 <div v-if="errors?.length" class="mt-6">
                     <AlertError :errors="errors" />
                 </div>
@@ -96,11 +88,7 @@ onMounted(async () => {
                         class="grid gap-1 rounded-lg bg-muted p-4 font-mono text-sm"
                     >
                         <div v-if="!recoveryCodesList.length" class="space-y-2">
-                            <div
-                                v-for="n in 8"
-                                :key="n"
-                                class="h-4 animate-pulse rounded bg-muted-foreground/20"
-                            ></div>
+                            <Skeleton v-for="n in 8" :key="n" class="h-4" />
                         </div>
                         <div
                             v-else
@@ -110,11 +98,11 @@ onMounted(async () => {
                             {{ code }}
                         </div>
                     </div>
-                    <p class="text-xs text-muted-foreground select-none">
+                    <p class="text-sm text-muted-foreground">
                         Each recovery code can be used once to access your
                         account and will be removed after use. If you need more,
-                        click
-                        <span class="font-bold">Regenerate codes</span> above.
+                        select
+                        <span class="font-medium">Regenerate codes</span>.
                     </p>
                 </div>
             </div>

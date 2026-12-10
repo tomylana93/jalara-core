@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
-import InputError from '@/components/InputError.vue';
-import PasswordInput from '@/components/PasswordInput.vue';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
-import { store } from '@/routes/password/confirm';
+import { Head, useForm } from '@inertiajs/vue3';
 import {
     index as confirmOptions,
     store as confirmStore,
 } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyConfirmationController';
-import PasskeyVerify from '@/components/PasskeyVerify.vue';
+import FormField from '@/components/shared/FormField.vue';
+import PasswordInput from '@/components/shared/PasswordInput.vue';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import PasskeyVerify from '@/features/auth/PasskeyVerify.vue';
+import { focusFirstError } from '@/lib/forms';
+import { store } from '@/routes/password/confirm';
 
 defineOptions({
     layout: {
@@ -19,6 +19,18 @@ defineOptions({
             'This is a secure area of the application. Please confirm your password before continuing.',
     },
 });
+
+type ConfirmPasswordForm = {
+    password: string;
+};
+
+const form = useForm<ConfirmPasswordForm>({ password: '' });
+
+const submit = () =>
+    form.submit(store(), {
+        onError: focusFirstError,
+        onFinish: () => form.reset(),
+    });
 </script>
 
 <template>
@@ -34,36 +46,31 @@ defineOptions({
         separator="Or confirm with password"
     />
 
-    <Form
-        v-bind="store.form()"
-        reset-on-success
-        v-slot="{ errors, processing }"
-    >
-        <div class="space-y-6">
-            <div class="grid gap-2">
-                <Label htmlFor="password">Password</Label>
-                <PasswordInput
-                    id="password"
-                    name="password"
-                    class="mt-1 block w-full"
-                    required
-                    autocomplete="current-password"
-                    autofocus
-                />
+    <form class="flex flex-col gap-6" novalidate @submit.prevent="submit">
+        <FormField
+            id="password"
+            label="Password"
+            :error="form.errors.password"
+            v-slot="field"
+        >
+            <PasswordInput
+                v-bind="field"
+                v-model="form.password"
+                name="password"
+                required
+                autofocus
+                autocomplete="current-password"
+            />
+        </FormField>
 
-                <InputError :message="errors.password" />
-            </div>
-
-            <div class="flex items-center">
-                <Button
-                    class="w-full"
-                    :disabled="processing"
-                    data-test="confirm-password-button"
-                >
-                    <Spinner v-if="processing" />
-                    Confirm password
-                </Button>
-            </div>
-        </div>
-    </Form>
+        <Button
+            type="submit"
+            class="w-full"
+            :disabled="form.processing"
+            data-test="confirm-password-button"
+        >
+            <Spinner v-if="form.processing" />
+            Confirm password
+        </Button>
+    </form>
 </template>

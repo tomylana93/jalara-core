@@ -1,17 +1,18 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import SecurityController from '@/actions/App/Http/Controllers/Account/SecurityController';
-import Heading from '@/components/Heading.vue';
-import InputError from '@/components/InputError.vue';
-import PasswordInput from '@/components/PasswordInput.vue';
+import FormField from '@/components/shared/FormField.vue';
+import PasswordInput from '@/components/shared/PasswordInput.vue';
+import SectionHeading from '@/components/shared/SectionHeading.vue';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import type { Props as ManagePasskeysProps } from '@/features/account/ManagePasskeys.vue';
+import ManagePasskeys from '@/features/account/ManagePasskeys.vue';
+import type { Props as ManageTwoFactorProps } from '@/features/account/ManageTwoFactor.vue';
+import ManageTwoFactor from '@/features/account/ManageTwoFactor.vue';
+import { focusFirstError } from '@/lib/forms';
 import { edit as editProfile } from '@/routes/profile';
 import { edit } from '@/routes/security';
-import type { Props as ManagePasskeysProps } from '@/components/ManagePasskeys.vue';
-import ManagePasskeys from '@/components/ManagePasskeys.vue';
-import type { Props as ManageTwoFactorProps } from '@/components/ManageTwoFactor.vue';
-import ManageTwoFactor from '@/components/ManageTwoFactor.vue';
 
 // oxfmt-ignore
 type Props = {
@@ -29,80 +30,96 @@ defineOptions({
         ],
     },
 });
+
+type UpdatePasswordForm = {
+    current_password: string;
+    password: string;
+    password_confirmation: string;
+};
+
+const form = useForm<UpdatePasswordForm>({
+    current_password: '',
+    password: '',
+    password_confirmation: '',
+});
+
+// Passwords never outlive a request: cleared on success and on failure.
+const submit = () =>
+    form.submit(SecurityController.update(), {
+        preserveScroll: true,
+        onSuccess: () => form.reset(),
+        onError: (errors) => {
+            form.reset();
+            focusFirstError(errors);
+        },
+    });
 </script>
 
 <template>
     <Head title="Security" />
 
-    <div class="space-y-6">
-        <Heading
-            variant="small"
-            title="Update password"
-            description="Ensure your account is using a long, random password to stay secure"
+    <section class="space-y-6" aria-labelledby="update-password">
+        <SectionHeading
+            id="update-password"
+            title="Password"
+            description="Use a long, unique password that you don't use anywhere else."
         />
 
-        <Form
-            v-bind="SecurityController.update.form()"
-            :options="{
-                preserveScroll: true,
-            }"
-            reset-on-success
-            :reset-on-error="[
-                'password',
-                'password_confirmation',
-                'current_password',
-            ]"
-            class="space-y-6"
-            v-slot="{ errors, processing }"
-        >
-            <div class="grid gap-2">
-                <Label for="current_password">Current password</Label>
+        <form class="space-y-6" novalidate @submit.prevent="submit">
+            <FormField
+                id="current_password"
+                label="Current password"
+                :error="form.errors.current_password"
+                v-slot="field"
+            >
                 <PasswordInput
-                    id="current_password"
+                    v-bind="field"
+                    v-model="form.current_password"
                     name="current_password"
-                    class="mt-1 block w-full"
                     autocomplete="current-password"
-                    placeholder="Current password"
                 />
-                <InputError :message="errors.current_password" />
-            </div>
+            </FormField>
 
-            <div class="grid gap-2">
-                <Label for="password">New password</Label>
+            <FormField
+                id="password"
+                label="New password"
+                :error="form.errors.password"
+                v-slot="field"
+            >
                 <PasswordInput
-                    id="password"
+                    v-bind="field"
+                    v-model="form.password"
                     name="password"
-                    class="mt-1 block w-full"
                     autocomplete="new-password"
-                    placeholder="New password"
                     :passwordrules="props.passwordRules"
                 />
-                <InputError :message="errors.password" />
-            </div>
+            </FormField>
 
-            <div class="grid gap-2">
-                <Label for="password_confirmation">Confirm password</Label>
+            <FormField
+                id="password_confirmation"
+                label="Confirm new password"
+                :error="form.errors.password_confirmation"
+                v-slot="field"
+            >
                 <PasswordInput
-                    id="password_confirmation"
+                    v-bind="field"
+                    v-model="form.password_confirmation"
                     name="password_confirmation"
-                    class="mt-1 block w-full"
                     autocomplete="new-password"
-                    placeholder="Confirm password"
                     :passwordrules="props.passwordRules"
                 />
-                <InputError :message="errors.password_confirmation" />
-            </div>
+            </FormField>
 
-            <div class="flex items-center gap-4">
-                <Button
-                    :disabled="processing"
-                    data-test="update-password-button"
-                >
-                    Save
-                </Button>
-            </div>
-        </Form>
-    </div>
+            <Button
+                type="submit"
+                :disabled="form.processing"
+                data-test="update-password-button"
+            >
+                <Spinner v-if="form.processing" />
+                Update password
+            </Button>
+        </form>
+    </section>
 
     <ManageTwoFactor
         :canManageTwoFactor="canManageTwoFactor"

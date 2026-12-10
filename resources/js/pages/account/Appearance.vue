@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
-import AppearanceTabs from '@/components/AppearanceTabs.vue';
-import Heading from '@/components/Heading.vue';
+import SectionHeading from '@/components/shared/SectionHeading.vue';
+import AppearanceTabs from '@/features/account/AppearanceTabs.vue';
 import { edit } from '@/routes/appearance';
 import { edit as editProfile } from '@/routes/profile';
 
@@ -18,12 +18,12 @@ defineOptions({
 <template>
     <Head title="Appearance" />
 
-    <div class="space-y-6">
-        <Heading
-            variant="small"
-            title="Appearance"
-            description="Choose a light, dark, or system theme for this device"
+    <section class="space-y-6" aria-labelledby="theme">
+        <SectionHeading
+            id="theme"
+            title="Theme"
+            description="Light, dark, or follow your system setting. Saved for this device."
         />
-        <AppearanceTabs />
-    </div>
+        <AppearanceTabs labelledby="theme" />
+    </section>
 </template>

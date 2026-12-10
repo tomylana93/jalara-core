@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import PageHeader from '@/components/layout/PageHeader.vue';
+import { computed } from 'vue';
+import PageHeader from '@/components/shared/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { isActivePath } from '@/lib/navigation';
 import { edit as editAppearance } from '@/routes/appearance';
@@ -10,22 +11,40 @@ import { edit as editSecurity } from '@/routes/security';
 const page = usePage();
 
 const accountNavItems = [
-    { label: 'Profile', href: editProfile() },
-    { label: 'Security', href: editSecurity() },
-    { label: 'Appearance', href: editAppearance() },
+    {
+        label: 'Profile',
+        description: 'Update your name, email address, and account status.',
+        href: editProfile(),
+    },
+    {
+        label: 'Security',
+        description:
+            'Manage your password, two-factor authentication, and passkeys.',
+        href: editSecurity(),
+    },
+    {
+        label: 'Appearance',
+        description: 'Choose how the interface looks on this device.',
+        href: editAppearance(),
+    },
 ];
+
+// The active section names the page, so every account page has its own h1.
+const activeItem = computed(() =>
+    accountNavItems.find((item) => isActivePath(item.href.url, page.url)),
+);
 </script>
 
 <template>
     <div class="flex flex-col gap-6">
         <PageHeader
-            title="Account"
-            description="Manage your profile, sign-in security, and appearance."
+            :title="activeItem?.label ?? 'Account'"
+            :description="activeItem?.description"
         />
 
         <div class="flex flex-col gap-6 lg:flex-row lg:gap-12">
             <nav
-                class="flex gap-1 overflow-x-auto lg:w-48 lg:shrink-0 lg:flex-col"
+                class="flex flex-wrap gap-1 lg:w-48 lg:shrink-0 lg:flex-col"
                 aria-label="Account"
             >
                 <Button
@@ -34,17 +53,13 @@ const accountNavItems = [
                     variant="ghost"
                     :class="[
                         'justify-start',
-                        { 'bg-muted': isActivePath(item.href.url, page.url) },
+                        { 'bg-muted': item === activeItem },
                     ]"
                     as-child
                 >
                     <Link
                         :href="item.href"
-                        :aria-current="
-                            isActivePath(item.href.url, page.url)
-                                ? 'page'
-                                : undefined
-                        "
+                        :aria-current="item === activeItem ? 'page' : undefined"
                     >
                         {{ item.label }}
                     </Link>

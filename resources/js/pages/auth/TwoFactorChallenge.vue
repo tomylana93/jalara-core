@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
-import { computed, ref, watchEffect } from 'vue';
-import InputError from '@/components/InputError.vue';
+import { Head, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { computed, nextTick, ref, watchEffect } from 'vue';
+import FormField from '@/components/shared/FormField.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -9,11 +9,18 @@ import {
     InputOTPGroup,
     InputOTPSlot,
 } from '@/components/ui/input-otp';
+import { Spinner } from '@/components/ui/spinner';
 import { store } from '@/routes/two-factor/login';
 import type { TwoFactorConfigContent } from '@/types';
 
+type TwoFactorChallengeForm = {
+    code: string;
+    recovery_code: string;
+};
+
 const showRecoveryInput = ref<boolean>(false);
-const code = ref<string>('');
+
+const form = useForm<TwoFactorChallengeForm>({ code: '', recovery_code: '' });
 
 const authConfigContent = computed<TwoFactorConfigContent>(() => {
     if (showRecoveryInput.value) {
@@ -21,7 +28,7 @@ const authConfigContent = computed<TwoFactorConfigContent>(() => {
             title: 'Recovery code',
             description:
                 'Please confirm access to your account by entering one of your emergency recovery codes.',
-            buttonText: 'login using an authentication code',
+            buttonText: 'Use an authentication code instead',
         };
     }
 
@@ -29,7 +36,7 @@ const authConfigContent = computed<TwoFactorConfigContent>(() => {
         title: 'Authentication code',
         description:
             'Enter the authentication code provided by your authenticator application.',
-        buttonText: 'login using a recovery code',
+        buttonText: 'Use a recovery code instead',
     };
 });
 
@@ -40,94 +47,103 @@ watchEffect(() => {
     });
 });
 
-const toggleRecoveryMode = (clearErrors: () => void): void => {
+const activeFieldId = computed(() =>
+    showRecoveryInput.value ? 'recovery_code' : 'code',
+);
+
+const focusActiveField = () =>
+    nextTick(() => document.getElementById(activeFieldId.value)?.focus());
+
+const toggleRecoveryMode = (): void => {
     showRecoveryInput.value = !showRecoveryInput.value;
-    clearErrors();
-    code.value = '';
+    form.resetAndClearErrors();
+    focusActiveField();
 };
+
+// Only the active credential is sent; both are cleared after every attempt.
+const submit = () =>
+    form
+        .transform((data) =>
+            showRecoveryInput.value
+                ? { recovery_code: data.recovery_code }
+                : { code: data.code },
+        )
+        .submit(store(), {
+            onFinish: () => {
+                form.reset();
+
+                // The OTP input is disabled while processing, so refocus only now.
+                if (form.hasErrors) {
+                    focusActiveField();
+                }
+            },
+        });
 </script>
 
 <template>
     <Head title="Two-factor authentication" />
 
-    <div class="space-y-6">
-        <template v-if="!showRecoveryInput">
-            <Form
-                v-bind="store.form()"
-                class="space-y-4"
-                reset-on-error
-                @error="code = ''"
-                #default="{ errors, processing, clearErrors }"
+    <form class="flex flex-col gap-6" novalidate @submit.prevent="submit">
+        <FormField
+            v-if="!showRecoveryInput"
+            id="code"
+            label="Authentication code"
+            hide-label
+            :error="form.errors.code"
+            class="text-center"
+            v-slot="field"
+        >
+            <InputOTP
+                v-bind="field"
+                v-model="form.code"
+                :maxlength="6"
+                :disabled="form.processing"
+                autocomplete="one-time-code"
+                inputmode="numeric"
+                autofocus
+                class="justify-center"
             >
-                <input type="hidden" name="code" :value="code" />
-                <div
-                    class="flex flex-col items-center justify-center space-y-3 text-center"
-                >
-                    <div class="flex w-full items-center justify-center">
-                        <InputOTP
-                            id="otp"
-                            v-model="code"
-                            :maxlength="6"
-                            :disabled="processing"
-                            autofocus
-                        >
-                            <InputOTPGroup>
-                                <InputOTPSlot
-                                    v-for="index in 6"
-                                    :key="index"
-                                    :index="index - 1"
-                                />
-                            </InputOTPGroup>
-                        </InputOTP>
-                    </div>
-                    <InputError :message="errors.code" />
-                </div>
-                <Button type="submit" class="w-full" :disabled="processing"
-                    >Continue</Button
-                >
-                <div class="text-center text-sm text-muted-foreground">
-                    <span>or you can </span>
-                    <button
-                        type="button"
-                        class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
-                        @click="() => toggleRecoveryMode(clearErrors)"
-                    >
-                        {{ authConfigContent.buttonText }}
-                    </button>
-                </div>
-            </Form>
-        </template>
+                <InputOTPGroup>
+                    <InputOTPSlot
+                        v-for="index in 6"
+                        :key="index"
+                        :index="index - 1"
+                    />
+                </InputOTPGroup>
+            </InputOTP>
+        </FormField>
 
-        <template v-else>
-            <Form
-                v-bind="store.form()"
-                class="space-y-4"
-                reset-on-error
-                #default="{ errors, processing, clearErrors }"
+        <FormField
+            v-else
+            id="recovery_code"
+            label="Recovery code"
+            :error="form.errors.recovery_code"
+            v-slot="field"
+        >
+            <Input
+                v-bind="field"
+                v-model="form.recovery_code"
+                name="recovery_code"
+                required
+                v-focus
+                autocomplete="off"
+            />
+        </FormField>
+
+        <Button type="submit" class="w-full" :disabled="form.processing">
+            <Spinner v-if="form.processing" />
+            Continue
+        </Button>
+
+        <p class="text-center text-sm text-muted-foreground">
+            <Button
+                type="button"
+                variant="link"
+                class="h-auto p-0 text-foreground underline decoration-foreground/40 hover:decoration-foreground"
+                @click="toggleRecoveryMode"
             >
-                <Input
-                    name="recovery_code"
-                    type="text"
-                    placeholder="Enter recovery code"
-                    v-focus
-                    required
-                />
-                <InputError :message="errors.recovery_code" />
-                <Button type="submit" class="w-full" :disabled="processing"
-                    >Continue</Button
-                >
-
-                <div class="text-center text-sm text-muted-foreground">
-                    <span>or you can </span>
-                    <button
-                        type="button"
-                        class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
-                        @click="() => toggleRecoveryMode(clearErrors)"
-                    >
-                        {{ authConfigContent.buttonText }}
-                    </button>
-                </div>
-            </Form>
-        </template>
-    </div>
+                {{ authConfigContent.buttonText }}
+            </Button>
+        </p>
+    </form>
 </template>

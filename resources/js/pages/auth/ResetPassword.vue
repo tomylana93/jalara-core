@@ -1,18 +1,17 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
-import { ref } from 'vue';
-import InputError from '@/components/InputError.vue';
-import PasswordInput from '@/components/PasswordInput.vue';
+import { Head, useForm } from '@inertiajs/vue3';
+import FormField from '@/components/shared/FormField.vue';
+import PasswordInput from '@/components/shared/PasswordInput.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { focusFirstError } from '@/lib/forms';
 import { update } from '@/routes/password';
 
 defineOptions({
     layout: {
         title: 'Reset password',
-        description: 'Please enter your new password below',
+        description: 'Please enter your new password below.',
     },
 });
 
@@ -22,69 +21,88 @@ const props = defineProps<{
     passwordRules: string;
 }>();
 
-const inputEmail = ref(props.email);
+type ResetPasswordForm = {
+    token: string;
+    email: string;
+    password: string;
+    password_confirmation: string;
+};
+
+const form = useForm<ResetPasswordForm>({
+    token: props.token,
+    email: props.email,
+    password: '',
+    password_confirmation: '',
+});
+
+const submit = () =>
+    form.submit(update(), {
+        onError: focusFirstError,
+        onFinish: () => form.reset('password', 'password_confirmation'),
+    });
 </script>
 
 <template>
     <Head title="Reset password" />
 
-    <Form
-        v-bind="update.form()"
-        :transform="(data) => ({ ...data, token, email })"
-        :reset-on-success="['password', 'password_confirmation']"
-        v-slot="{ errors, processing }"
-    >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="email">Email</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    autocomplete="email"
-                    v-model="inputEmail"
-                    class="mt-1 block w-full"
-                    readonly
-                />
-                <InputError :message="errors.email" class="mt-2" />
-            </div>
+    <form class="flex flex-col gap-6" novalidate @submit.prevent="submit">
+        <FormField
+            id="email"
+            label="Email address"
+            :error="form.errors.email"
+            v-slot="field"
+        >
+            <Input
+                v-bind="field"
+                v-model="form.email"
+                type="email"
+                name="email"
+                autocomplete="email"
+                readonly
+            />
+        </FormField>
 
-            <div class="grid gap-2">
-                <Label for="password">Password</Label>
-                <PasswordInput
-                    id="password"
-                    name="password"
-                    autocomplete="new-password"
-                    class="mt-1 block w-full"
-                    autofocus
-                    placeholder="Password"
-                    :passwordrules="passwordRules"
-                />
-                <InputError :message="errors.password" />
-            </div>
+        <FormField
+            id="password"
+            label="New password"
+            :error="form.errors.password"
+            v-slot="field"
+        >
+            <PasswordInput
+                v-bind="field"
+                v-model="form.password"
+                name="password"
+                required
+                autofocus
+                autocomplete="new-password"
+                :passwordrules="passwordRules"
+            />
+        </FormField>
 
-            <div class="grid gap-2">
-                <Label for="password_confirmation"> Confirm password </Label>
-                <PasswordInput
-                    id="password_confirmation"
-                    name="password_confirmation"
-                    autocomplete="new-password"
-                    class="mt-1 block w-full"
-                    placeholder="Confirm password"
-                    :passwordrules="passwordRules"
-                />
-                <InputError :message="errors.password_confirmation" />
-            </div>
+        <FormField
+            id="password_confirmation"
+            label="Confirm new password"
+            :error="form.errors.password_confirmation"
+            v-slot="field"
+        >
+            <PasswordInput
+                v-bind="field"
+                v-model="form.password_confirmation"
+                name="password_confirmation"
+                required
+                autocomplete="new-password"
+                :passwordrules="passwordRules"
+            />
+        </FormField>
 
-            <Button
-                type="submit"
-                class="mt-4 w-full"
-                :disabled="processing"
-                data-test="reset-password-button"
-            >
-                <Spinner v-if="processing" />
-                Reset password
-            </Button>
-        </div>
-    </Form>
+        <Button
+            type="submit"
+            class="w-full"
+            :disabled="form.processing"
+            data-test="reset-password-button"
+        >
+            <Spinner v-if="form.processing" />
+            Reset password
+        </Button>
+    </form>
 </template>

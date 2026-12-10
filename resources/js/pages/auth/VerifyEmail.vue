@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
-import TextLink from '@/components/TextLink.vue';
+import StatusMessage from '@/components/shared/StatusMessage.vue';
+import TextLink from '@/components/shared/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { logout } from '@/routes';
@@ -22,25 +23,22 @@ defineProps<{
 <template>
     <Head title="Email verification" />
 
-    <div
-        v-if="status === 'verification-link-sent'"
-        class="mb-4 text-center text-sm font-medium text-green-600"
-    >
+    <StatusMessage v-if="status === 'verification-link-sent'">
         A new verification link has been sent to the email address you provided
         during registration.
-    </div>
+    </StatusMessage>
 
     <Form
         v-bind="send.form()"
-        class="space-y-6 text-center"
+        class="flex flex-col items-center gap-6"
         v-slot="{ processing }"
     >
-        <Button :disabled="processing" variant="secondary">
+        <Button type="submit" :disabled="processing" variant="secondary">
             <Spinner v-if="processing" />
             Resend verification email
         </Button>
 
-        <TextLink :href="logout()" as="button" class="mx-auto block text-sm">
+        <TextLink :href="logout()" as="button" class="text-sm">
             Log out
         </TextLink>
     </Form>

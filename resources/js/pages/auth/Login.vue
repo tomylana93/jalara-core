@@ -1,110 +1,118 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
-import InputError from '@/components/InputError.vue';
-import PasswordInput from '@/components/PasswordInput.vue';
-import TextLink from '@/components/TextLink.vue';
+import { Head, useForm } from '@inertiajs/vue3';
+import FormField from '@/components/shared/FormField.vue';
+import PasswordInput from '@/components/shared/PasswordInput.vue';
+import StatusMessage from '@/components/shared/StatusMessage.vue';
+import TextLink from '@/components/shared/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import PasskeyVerify from '@/features/auth/PasskeyVerify.vue';
+import { focusFirstError } from '@/lib/forms';
 import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
-import PasskeyVerify from '@/components/PasskeyVerify.vue';
 
 defineOptions({
     layout: {
         title: 'Log in to your account',
-        description: 'Enter your email and password below to log in',
+        description: 'Enter your email and password below to log in.',
     },
 });
 
 defineProps<{
     status?: string;
     canResetPassword: boolean;
+    canRegister: boolean;
 }>();
+
+type LoginForm = {
+    email: string;
+    password: string;
+    remember: boolean;
+};
+
+const form = useForm<LoginForm>({
+    email: '',
+    password: '',
+    remember: false,
+});
+
+const submit = () =>
+    form.submit(store(), {
+        onError: focusFirstError,
+        onFinish: () => form.reset('password'),
+    });
 </script>
 
 <template>
     <Head title="Log in" />
 
-    <div
-        v-if="status"
-        class="mb-4 text-center text-sm font-medium text-green-600"
-    >
-        {{ status }}
-    </div>
+    <StatusMessage v-if="status">{{ status }}</StatusMessage>
 
     <PasskeyVerify />
 
-    <Form
-        v-bind="store.form()"
-        :reset-on-success="['password']"
-        v-slot="{ errors, processing }"
-        class="flex flex-col gap-6"
-    >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="email">Email address</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    required
-                    v-focus
-                    :tabindex="1"
-                    autocomplete="email"
-                    placeholder="email@example.com"
-                />
-                <InputError :message="errors.email" />
-            </div>
+    <form class="flex flex-col gap-6" novalidate @submit.prevent="submit">
+        <FormField
+            id="email"
+            label="Email address"
+            :error="form.errors.email"
+            v-slot="field"
+        >
+            <Input
+                v-bind="field"
+                v-model="form.email"
+                type="email"
+                name="email"
+                required
+                v-focus
+                autocomplete="email"
+                placeholder="email@example.com"
+            />
+        </FormField>
 
-            <div class="grid gap-2">
-                <div class="flex items-center justify-between">
-                    <Label for="password">Password</Label>
-                    <TextLink
-                        v-if="canResetPassword"
-                        :href="request()"
-                        class="text-sm"
-                        :tabindex="5"
-                    >
-                        Forgot your password?
-                    </TextLink>
-                </div>
+        <FormField id="password" label="Password" :error="form.errors.password">
+            <template v-if="canResetPassword" #label-end>
+                <TextLink :href="request()" class="text-sm">
+                    Forgot your password?
+                </TextLink>
+            </template>
+            <template #default="field">
                 <PasswordInput
-                    id="password"
+                    v-bind="field"
+                    v-model="form.password"
                     name="password"
                     required
-                    :tabindex="2"
                     autocomplete="current-password"
-                    placeholder="Password"
                 />
-                <InputError :message="errors.password" />
-            </div>
+            </template>
+        </FormField>
 
-            <div class="flex items-center justify-between">
-                <Label for="remember" class="flex items-center space-x-3">
-                    <Checkbox id="remember" name="remember" :tabindex="3" />
-                    <span>Remember me</span>
-                </Label>
-            </div>
+        <Label for="remember" class="flex items-center gap-3">
+            <Checkbox
+                id="remember"
+                name="remember"
+                :model-value="form.remember"
+                @update:model-value="form.remember = $event === true"
+            />
+            Remember me
+        </Label>
 
-            <Button
-                type="submit"
-                class="mt-4 w-full"
-                :tabindex="4"
-                :disabled="processing"
-                data-test="login-button"
-            >
-                <Spinner v-if="processing" />
-                Log in
-            </Button>
-        </div>
+        <Button
+            type="submit"
+            class="w-full"
+            :disabled="form.processing"
+            data-test="login-button"
+        >
+            <Spinner v-if="form.processing" />
+            Log in
+        </Button>
 
-        <div class="text-center text-sm text-muted-foreground">
+        <p v-if="canRegister" class="text-center text-sm text-muted-foreground">
             Don't have an account?
-            <TextLink :href="register()" :tabindex="5">Sign up</TextLink>
-        </div>
-    </Form>
+            <TextLink :href="register()">Sign up</TextLink>
+        </p>
+    </form>
 </template>
