@@ -6,9 +6,10 @@
         "build": "vp build",
         "build:ssr": "vp build && vp build --ssr",
         "dev": "vp dev",
-        "check": "vp check",
+        "check": "vp check && node -e \"const files = require('node:child_process').execFileSync('git', ['ls-files', '--', 'resources/js/actions', 'resources/js/routes', 'resources/js/wayfinder'], { encoding: 'utf8' }); if (files) { console.error('Generated Wayfinder files are tracked:\\n' + files); process.exitCode = 1; }\"",
         "check:fix": "vp check --fix",
-        "types:check": "vue-tsc --noEmit"
+        "types:check": "vue-tsc --noEmit",
+        "test": "vp test run"
     },
     "dependencies": {
         "@inertiajs/core": "3.11.0",

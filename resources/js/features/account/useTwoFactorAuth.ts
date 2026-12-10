@@ -1,89 +1,128 @@
 import { useHttp } from '@inertiajs/vue3';
-import type { Ref } from 'vue';
-import { onScopeDispose, ref } from 'vue';
+import { onScopeDispose, readonly, ref } from 'vue';
 import { qrCode, recoveryCodes, secretKey } from '@/routes/two-factor';
 
-export type UseTwoFactorAuthReturn = {
-    qrCodeSvg: Ref<string | null>;
-    manualSetupKey: Ref<string | null>;
-    recoveryCodesList: Ref<string[]>;
-    errors: Ref<string[]>;
-    clearSetupData: () => void;
-    fetchSetupData: () => Promise<void>;
-    fetchRecoveryCodes: () => Promise<void>;
-};
-
 /**
- * Two-factor secrets fetched for one component instance. State is never
- * shared between instances (or SSR requests) and is cleared when the owning
- * component unmounts.
+ * Two-factor secrets belong to the component scope that requested them.
  */
-export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
+export const useTwoFactorAuth = () => {
     const http = useHttp();
     const errors = ref<string[]>([]);
     const manualSetupKey = ref<string | null>(null);
     const qrCodeSvg = ref<string | null>(null);
     const recoveryCodesList = ref<string[]>([]);
+    const isRecoveryCodesVisible = ref(false);
+    let setupRequest = 0;
+    let recoveryRequest = 0;
+    let disposed = false;
 
-    const fetchQrCode = async (): Promise<void> => {
+    const fetchSecret = async <T>(
+        route: ReturnType<typeof qrCode>,
+        isCurrent: () => boolean,
+        store: (value: T) => void,
+        errorMessage: string,
+    ): Promise<void> => {
         try {
-            const { svg } = (await http.submit(qrCode())) as { svg: string };
+            const result = (await http.submit(route, {
+                // useHttp retains the body before calling onFinish. Scrub it
+                // in the same turn, including when an older request finishes.
+                onFinish: () => {
+                    http.response = null;
+                },
+            })) as T | null | undefined;
 
-            qrCodeSvg.value = svg;
+            if (isCurrent()) {
+                if (result == null) {
+                    errors.value.push(errorMessage);
+                } else {
+                    store(result);
+                }
+            }
         } catch {
-            errors.value.push('Failed to fetch QR code');
-            qrCodeSvg.value = null;
-        }
-    };
-
-    const fetchSetupKey = async (): Promise<void> => {
-        try {
-            const { secretKey: key } = (await http.submit(secretKey())) as {
-                secretKey: string;
-            };
-
-            manualSetupKey.value = key;
-        } catch {
-            errors.value.push('Failed to fetch a setup key');
-            manualSetupKey.value = null;
+            if (isCurrent()) {
+                errors.value.push(errorMessage);
+            }
         }
     };
 
     const clearSetupData = (): void => {
+        setupRequest++;
         manualSetupKey.value = null;
         qrCodeSvg.value = null;
         errors.value = [];
     };
 
     const fetchSetupData = async (): Promise<void> => {
-        errors.value = [];
-        await Promise.all([fetchQrCode(), fetchSetupKey()]);
+        if (disposed) {
+            return;
+        }
+
+        clearSetupData();
+        const request = setupRequest;
+        const isCurrent = () => request === setupRequest;
+
+        await Promise.all([
+            fetchSecret<{ svg: string }>(
+                qrCode(),
+                isCurrent,
+                ({ svg }) => (qrCodeSvg.value = svg),
+                'Failed to fetch QR code',
+            ),
+            fetchSecret<{ secretKey: string }>(
+                secretKey(),
+                isCurrent,
+                ({ secretKey }) => (manualSetupKey.value = secretKey),
+                'Failed to fetch a setup key',
+            ),
+        ]);
     };
 
     const fetchRecoveryCodes = async (): Promise<void> => {
-        try {
-            errors.value = [];
-            recoveryCodesList.value = (await http.submit(
-                recoveryCodes(),
-            )) as string[];
-        } catch {
-            errors.value.push('Failed to fetch recovery codes');
-            recoveryCodesList.value = [];
+        if (!isRecoveryCodesVisible.value) {
+            return;
+        }
+
+        const request = ++recoveryRequest;
+        errors.value = [];
+        recoveryCodesList.value = [];
+        await fetchSecret<string[]>(
+            recoveryCodes(),
+            () => request === recoveryRequest,
+            (codes) => (recoveryCodesList.value = codes),
+            'Failed to fetch recovery codes',
+        );
+    };
+
+    const showRecoveryCodes = async (): Promise<void> => {
+        if (!disposed) {
+            isRecoveryCodesVisible.value = true;
+            await fetchRecoveryCodes();
         }
     };
 
-    onScopeDispose(() => {
-        clearSetupData();
+    const hideRecoveryCodes = (): void => {
+        recoveryRequest++;
+        isRecoveryCodesVisible.value = false;
         recoveryCodesList.value = [];
+        errors.value = [];
+    };
+
+    onScopeDispose(() => {
+        disposed = true;
+        clearSetupData();
+        hideRecoveryCodes();
     });
 
     return {
         qrCodeSvg,
         manualSetupKey,
         recoveryCodesList,
+        isRecoveryCodesVisible: readonly(isRecoveryCodesVisible),
         errors,
         clearSetupData,
         fetchSetupData,
         fetchRecoveryCodes,
+        showRecoveryCodes,
+        hideRecoveryCodes,
     };
 };

@@ -26,7 +26,7 @@ Run Boost only after `npm ci`. Boost detects frontend packages from the installe
 
 ### Lerd
 
-Lerd selects Node 26 for host commands from the project configuration. Lerd 1.39.3 runs Composer inside its PHP container, which bundles Node 24. Use the PHP and frontend steps from the host shell so Lerd can select the appropriate runtime for each command.
+Lerd selects Node 26 for host commands from the project configuration. Lerd runs Composer inside its PHP container. Check the container has Node 26 before running `composer ci:check` there. Use the PHP and frontend steps from the host shell so Lerd can select the appropriate runtime for each command.
 
 ```sh
 composer setup:prepare
@@ -34,6 +34,7 @@ npm ci
 npm run build
 npm run check
 npm run types:check
+npm run test
 composer test
 ```
 
@@ -45,15 +46,23 @@ When PHP and Node 26 are both available in the same execution environment, `comp
 
 Final verification always runs the full suite against the dedicated `DB_TEST_DATABASE`. TIA output is only fast local feedback.
 
-| When                                              | Commands                                                                                                             |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Fast feedback while developing                    | `composer test:tia`                                                                                                  |
-| Backend implementation or refactoring is complete | `composer test`, `composer types:coverage`, `composer test:coverage`                                                 |
-| Frontend changes                                  | `npm run build`, `npm run check`, `npm run types:check` (and `npm run build:ssr` when SSR compatibility is affected) |
-| Mandatory CI                                      | `composer ci:check`                                                                                                  |
+| When                                              | Commands                                                                                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Fast feedback while developing                    | `composer test:tia`                                                                                                                  |
+| Backend implementation or refactoring is complete | `composer test`, `composer types:coverage`, `composer test:coverage`                                                                 |
+| Frontend changes                                  | `npm run build`, `npm run check`, `npm run types:check`, `npm run test` (and `npm run build:ssr` when SSR compatibility is affected) |
+| Mandatory CI                                      | `composer ci:check`                                                                                                                  |
 
-`composer test:tia` runs Pest Test Impact Analysis. The first run records a dependency graph and runs every test. Later runs re-run only tests affected by changed source or test files and replay the rest from the cache. Pest ignores comment-only and whitespace-only edits. The cache lives outside the repository, under `~/.pest/tia/`; `vendor/bin/pest --baseline` prints the exact directory. Run `composer test:tia -- --fresh` to discard and rebuild the graph.
+`composer test:tia` runs Pest Test Impact Analysis. The first run records a dependency graph and runs every test. Later runs re-run only tests affected by changed source or test files and replay the rest from the cache. Pest ignores comment-only and whitespace-only edits. The cache lives outside the repository, under `~/.pest/tia/`; `vendor/bin/pest --baseline` prints the exact directory. Use `composer test:tia -- --filtered` to run and show only the affected tests. Use `composer test:tia -- --fresh` to discard and rebuild the graph.
 
-`composer test` and `composer test:coverage` pass `--no-tia`, so they never replay cached results. Both coverage checks require 100% and need a local coverage driver (PCOV or Xdebug in coverage mode). CI runs `composer ci:check` without a coverage driver, TIA, coverage checks or dependency audits.
+`composer test` and `composer test:coverage` pass `--no-tia`, so they never replay cached results. Both backend coverage checks require 100%. Pest test coverage and TIA need PCOV or Xdebug in coverage mode. Type coverage checks source type declarations and needs no coverage driver. CI runs `composer ci:check` without a coverage driver, TIA, coverage checks or dependency audits.
 
 With Lerd, run the Composer commands and the npm commands from the host shell as described in [Lerd](#lerd), so each runs on its own runtime.
+
+### Architecture checks
+
+Pest checks application Action signatures, direct transport dependencies, model and domain rule dependencies, and the Account reference Action and Form Request contracts. Keep behavior such as transaction boundaries, UUIDv7 persistence and account transitions covered by feature tests.
+
+`npm run check` runs the Vite Plus format and Oxlint checks and rejects tracked files under the three generated Wayfinder directories. The import rules match source specifiers in app-owned Vue and TypeScript scripts, including static re-exports. Keep feature domains registered in `vite.config.ts`. These rules cover canonical aliases and normal relative imports. They do not resolve arbitrary alternate aliases, computed imports, or indirect paths with redundant segments. Review those cases, page-only ownership, tokens and accessibility in code and browser checks. Registry primitives and generated files are excluded from Oxlint.
+
+`npm run test` runs bundled Vitest in Node. Add tests for significant client behavior and regressions. There is no frontend percentage threshold. Use a browser for native zoom, keyboard behavior, toast history and WebAuthn ceremonies.

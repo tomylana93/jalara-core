@@ -115,6 +115,7 @@ watch(
 
         await fetchSetupData();
     },
+    { flush: 'sync' },
 );
 </script>
 

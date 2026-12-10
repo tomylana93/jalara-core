@@ -6,6 +6,32 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
+const jsRoot = 'resources/js';
+const featureDomains = ['account', 'auth'];
+const importPrefix = String.raw`(?:@/|(?:\.\.?/)+)`;
+
+function restrictImports(files: string[], ...patterns: string[]) {
+    return {
+        files: files.map((file) => `${jsRoot}/${file}`),
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                {
+                    patterns: patterns.map((regex) => ({
+                        regex,
+                        message:
+                            'This import crosses a frontend ownership boundary.',
+                    })),
+                },
+            ],
+        },
+    } as const;
+}
+
+function fromRoots(...roots: string[]): string {
+    return `^${importPrefix}(?:${roots.join('|')})(?:/|$)`;
+}
+
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
@@ -54,10 +80,64 @@ export default defineConfig({
             'resources/js/routes/**',
             'resources/js/wayfinder/**',
         ],
+        overrides: [
+            restrictImports(['layouts/**'], fromRoots('pages', 'features')),
+            restrictImports(
+                ['components/layout/**'],
+                fromRoots('pages', 'layouts', 'features'),
+            ),
+            restrictImports(
+                ['components/shared/**'],
+                fromRoots(
+                    'pages',
+                    'layouts',
+                    'features',
+                    'components/layout',
+                    'layout',
+                ),
+            ),
+            restrictImports(
+                ['composables/**'],
+                fromRoots('pages', 'layouts', 'features', 'components'),
+            ),
+            restrictImports(
+                ['lib/**'],
+                fromRoots(
+                    'pages',
+                    'layouts',
+                    'features',
+                    'components',
+                    'composables',
+                ),
+            ),
+            restrictImports(
+                ['features/**'],
+                fromRoots('pages', 'layouts', 'components/layout', 'features'),
+            ),
+            ...featureDomains.map((domain) => {
+                const otherDomains = featureDomains.filter(
+                    (other) => other !== domain,
+                );
+
+                return restrictImports(
+                    [`features/${domain}/**`],
+                    fromRoots(
+                        'pages',
+                        'layouts',
+                        'components/layout',
+                        ...otherDomains.map((other) => `features/${other}`),
+                    ),
+                    String.raw`^(?:\.\./)+(?:${otherDomains.join('|')})(?:/|$)`,
+                );
+            }),
+        ],
         options: {
             denyWarnings: true,
             typeAware: true,
         },
+    },
+    test: {
+        environment: 'node',
     },
     fmt: {
         printWidth: 80,

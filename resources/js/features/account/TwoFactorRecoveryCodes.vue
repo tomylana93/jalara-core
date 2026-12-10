@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Form } from '@inertiajs/vue3';
 import { Eye, EyeOff, LockKeyhole, RefreshCw } from '@lucide/vue';
-import { nextTick, ref, useTemplateRef } from 'vue';
+import { nextTick, useTemplateRef } from 'vue';
 import AlertError from '@/components/shared/AlertError.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,22 +15,29 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useTwoFactorAuth } from '@/features/account/useTwoFactorAuth';
 import { regenerateRecoveryCodes } from '@/routes/two-factor';
 
-const { recoveryCodesList, fetchRecoveryCodes, errors } = useTwoFactorAuth();
-const isRecoveryCodesVisible = ref<boolean>(false);
+const {
+    recoveryCodesList,
+    isRecoveryCodesVisible,
+    fetchRecoveryCodes,
+    showRecoveryCodes,
+    hideRecoveryCodes,
+    errors,
+} = useTwoFactorAuth();
 const recoveryCodeSectionRef = useTemplateRef('recoveryCodeSectionRef');
 
 const toggleRecoveryCodesVisibility = async () => {
-    isRecoveryCodesVisible.value = !isRecoveryCodesVisible.value;
-
-    if (!isRecoveryCodesVisible.value) {
-        recoveryCodesList.value = [];
+    if (isRecoveryCodesVisible.value) {
+        hideRecoveryCodes();
 
         return;
     }
 
-    await fetchRecoveryCodes();
+    await showRecoveryCodes();
     await nextTick();
-    recoveryCodeSectionRef.value?.scrollIntoView({ block: 'nearest' });
+
+    if (isRecoveryCodesVisible.value) {
+        recoveryCodeSectionRef.value?.scrollIntoView({ block: 'nearest' });
+    }
 };
 </script>
 
