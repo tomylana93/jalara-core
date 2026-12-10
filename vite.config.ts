@@ -136,9 +136,6 @@ export default defineConfig({
             typeAware: true,
         },
     },
-    test: {
-        environment: 'node',
-    },
     fmt: {
         printWidth: 80,
         tabWidth: 4,
