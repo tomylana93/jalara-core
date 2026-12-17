@@ -41,6 +41,7 @@
         "@vitejs/plugin-vue": "^6.0.0",
         "concurrently": "^10.0.3",
         "laravel-vite-plugin": "^3.2.1",
+        "playwright": "1.65.0",
         "shadcn-vue": "^2.9.0",
         "tailwindcss": "^4.3.5",
         "typescript": "^5.2.2",

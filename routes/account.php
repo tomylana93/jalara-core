@@ -11,7 +11,9 @@ Route::middleware(['auth'])->group(function () {
     Route::redirect('account', '/account/profile');
 
     Route::get('account/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('account/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::patch('account/profile', [ProfileController::class, 'update'])
+        ->middleware('throttle:account-write')
+        ->name('profile.update');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

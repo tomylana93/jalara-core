@@ -10,6 +10,7 @@ const { title = '', description = '' } = defineProps<{
 }>();
 
 const page = usePage();
+const appName = import.meta.env.VITE_APP_NAME || 'Home';
 </script>
 
 <template>
@@ -23,12 +24,17 @@ const page = usePage();
                     class="flex min-w-0 items-center gap-2 rounded-md font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                     <AppMark />
-                    <span class="truncate">{{ page.props.app.name }}</span>
+                    <span class="truncate">{{
+                        page.props.app?.name ?? appName
+                    }}</span>
                 </Link>
             </header>
-            <main class="flex flex-col gap-6">
-                <div class="space-y-2 text-center">
-                    <h1 class="text-xl font-semibold tracking-tight">
+            <main tabindex="-1" class="flex flex-col gap-6 focus:outline-none">
+                <div v-if="title || description" class="space-y-2 text-center">
+                    <h1
+                        v-if="title"
+                        class="text-xl font-semibold tracking-tight"
+                    >
                         {{ title }}
                     </h1>
                     <p

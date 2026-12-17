@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Auth\ActiveUserProvider;
+use App\Http\Middleware\AddSecurityHeaders;
+use App\Http\Middleware\AssignRequestId;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Hashing\HashManager;
+use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Env;
@@ -15,9 +18,16 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Inertia\ExceptionResponse;
+use Inertia\Inertia;
+use Inertia\Support\Header;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -29,6 +39,12 @@ class AppServiceProvider extends ServiceProvider
         $testing = $this->app->runningUnitTests();
 
         throw_if($this->app->configurationIsCached() && ($testing || Env::get('APP_ENV') === 'testing'), RuntimeException::class, 'Clear cached Laravel configuration before running tests.');
+
+        if ($this->app->isProduction() && Config::boolean('app.debug', false)) {
+            Config::set('app.debug', false);
+
+            throw new RuntimeException('Disable APP_DEBUG in production.');
+        }
 
         $connection = Config::array('database.connections.pgsql');
         $effectiveConnection = (new ConfigurationUrlParser)->parseConfiguration($connection);
@@ -57,6 +73,8 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureAuthentication();
+
+        Inertia::handleExceptionsUsing($this->renderError(...));
     }
 
     /**
@@ -90,6 +108,90 @@ class AppServiceProvider extends ServiceProvider
             $app->make(HashManager::class),
             $config['model'],
         ));
+    }
+
+    private function renderError(ExceptionResponse $error): Response
+    {
+        $request = $error->request;
+        $status = $error->statusCode();
+        $early = ! $request->attributes->has(AssignRequestId::HEADER);
+
+        if ($early) {
+            resolve(AssignRequestId::class)->assign($request);
+            Vite::useCspNonce();
+        }
+
+        $response = $error->response;
+
+        if (! $request->is('api/*') && ! $request->expectsJson()
+            && $status >= 400 && ! in_array($status, [401, 409, 422], true)
+            && ($status < 500 || ! Config::boolean('app.debug'))) {
+            $reference = $status === 500 ? Str::substr($request->attributes->getString(AssignRequestId::HEADER), 0, 8) : null;
+
+            try {
+                $response = $this->renderHtmlError($error, $reference);
+            } catch (Throwable $exception) {
+                rescue(fn () => report($exception), report: false);
+
+                $response = response()->view('errors.minimal', ['status' => $status, 'reference' => $reference], $status);
+            }
+
+            if ($status !== 419 || ! $response->isRedirection()) {
+                foreach ($error->response->headers->all() as $name => $values) {
+                    if (! in_array($name, ['content-type', 'content-length', 'cache-control'], true) && ! $response->headers->has($name)) {
+                        $response->headers->set($name, $values);
+                    }
+                }
+
+                $response->setVary(Header::INERTIA, false);
+            }
+
+            $response->prepare($request);
+        }
+
+        if ($early) {
+            $response->headers->set(AssignRequestId::HEADER, $request->attributes->getString(AssignRequestId::HEADER));
+            resolve(AddSecurityHeaders::class)->apply($request, $response);
+        }
+
+        return $response;
+    }
+
+    private function renderHtmlError(ExceptionResponse $error, ?string $reference): Response
+    {
+        $request = $error->request;
+        $status = $error->statusCode();
+
+        if ($status === 419) {
+            $fallback = route($request->user() ? 'dashboard' : 'login');
+            $previous = url()->previous($fallback);
+
+            if ($request->hasSession()) {
+                Inertia::flash('toast', ['type' => 'warning', 'message' => 'The page expired. Please try again.']);
+            }
+
+            return redirect()->to(
+                ! $request->isMethodSafe() && str_starts_with($previous, $request->getSchemeAndHttpHost().'/') ? $previous : $fallback,
+                303,
+            );
+        }
+
+        if ($status < 500) {
+            return $error->render('Error', ['status' => $status])->withSharedData()->toResponse($request);
+        }
+
+        Inertia::flushShared();
+        Inertia::encryptHistory(false);
+
+        $props = ['status' => $status];
+        if ($reference !== null) {
+            $props['reference'] = $reference;
+        }
+
+        // Inertia also pulls flash data while rendering, so use a request without a session.
+        return Inertia::render('Error', $props)
+            ->toResponse(Request::createFromBase($request))
+            ->setStatusCode($status);
     }
 
     /**
