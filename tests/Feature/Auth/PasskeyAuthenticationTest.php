@@ -6,30 +6,32 @@ use App\Enums\Identity\UserStatus;
 use App\Models\User;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Testing\TestResponse;
 use Laravel\Passkeys\Actions\VerifyPasskey;
-use Laravel\Passkeys\Passkey;
 use ParagonIE\ConstantTime\Base64UrlSafe;
+use Symfony\Component\HttpFoundation\Response;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialRequestOptions;
 
-test('passkey authentication routes sign in only active accounts', function (UserStatus $status) {
-    $user = User::factory()->create();
-    $user->forceFill(['status' => $status])->save();
-    $credentialId = Base64UrlSafe::encodeUnpadded('test-passkey');
-    $passkey = Passkey::unguarded(fn () => $user->passkeys()->create([
-        'name' => 'Test passkey',
-        'credential_id' => $credentialId,
-        'credential' => [],
-    ]));
-    Event::fake([Login::class]);
+use function Pest\Laravel\assertAuthenticatedAs;
+use function Pest\Laravel\assertGuest;
+use function Pest\Laravel\getJson;
+use function Pest\Laravel\mock;
+use function Pest\Laravel\postJson;
 
-    $options = $this->getJson(route('passkey.login-options'))
+/** @return TestResponse<Response> */
+function attemptPasskeyLogin(User $user): TestResponse
+{
+    $credentialId = Base64UrlSafe::encodeUnpadded('test-passkey');
+    $passkey = createPasskeyFor($user, $credentialId);
+
+    $options = getJson(route('passkey.login-options'))
         ->assertOk()
         ->assertSessionHas('passkey.verification_options')
         ->json('options');
     $challenge = Base64UrlSafe::decodeNoPadding($options['challenge']);
 
-    $this->mock(VerifyPasskey::class)
+    mock(VerifyPasskey::class)
         ->shouldReceive('__invoke')
         ->once()
         ->withArgs(fn (PublicKeyCredential $credential, PublicKeyCredentialRequestOptions $requestOptions): bool => $credential->rawId === 'test-passkey' && $requestOptions->challenge === $challenge)
@@ -37,7 +39,7 @@ test('passkey authentication routes sign in only active accounts', function (Use
 
     // The request still deserializes a WebAuthn assertion and consumes the real
     // session challenge. The signature is a placeholder for the mocked verifier.
-    $response = $this->postJson(route('passkey.login'), [
+    return postJson(route('passkey.login'), [
         'credential' => [
             'id' => $credentialId,
             'rawId' => $credentialId,
@@ -53,16 +55,28 @@ test('passkey authentication routes sign in only active accounts', function (Use
             ],
         ],
     ])->assertSessionMissing('passkey.verification_options');
+}
 
-    if ($status === UserStatus::Active) {
-        $response->assertOk()->assertJsonPath('redirect', route('dashboard'));
-        $this->assertAuthenticatedAs($user);
-        Event::assertDispatched(Login::class);
+test('an active account signs in with a passkey', function () {
+    $user = User::factory()->create();
+    Event::fake([Login::class]);
 
-        return;
-    }
+    attemptPasskeyLogin($user)
+        ->assertOk()
+        ->assertJsonPath('redirect', route('dashboard'));
 
-    $response->assertUnprocessable()->assertJsonValidationErrors('credential');
-    $this->assertGuest();
+    assertAuthenticatedAs($user);
+    Event::assertDispatched(Login::class);
+});
+
+test('a non-active account receives a credential error when signing in with a passkey', function (UserStatus $status) {
+    $user = User::factory()->state(['status' => $status])->create();
+    Event::fake([Login::class]);
+
+    attemptPasskeyLogin($user)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('credential');
+
+    assertGuest();
     Event::assertNotDispatched(Login::class);
-})->with(UserStatus::cases());
+})->with('non-active statuses');

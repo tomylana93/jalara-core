@@ -2,33 +2,48 @@
 
 declare(strict_types=1);
 
+use App\Enums\Identity\UserStatus;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
+use Laravel\Fortify\Features;
+use Laravel\Passkeys\Passkey;
 use Tests\TestCase;
-
-/*
-|--------------------------------------------------------------------------
-| Test Case
-|--------------------------------------------------------------------------
-|
-| The closure you provide to your test functions is always bound to a specific PHPUnit test
-| case class. By default, that class is "PHPUnit\Framework\TestCase". Of course, you may
-| need to change it using the "pest()" function to bind different classes or traits.
-|
-*/
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
 
-/*
-|--------------------------------------------------------------------------
-| Expectations
-|--------------------------------------------------------------------------
-|
-| When you're writing tests, you often need to check that values meet certain conditions. The
-| "expect()" function gives you access to a set of "expectations" methods that you can use
-| to assert different things. Of course, you may extend the Expectation API at any time.
-|
-*/
+dataset('non-active statuses', [
+    'deactivated' => UserStatus::Deactivated,
+    'suspended' => UserStatus::Suspended,
+]);
 
-expect()->extend('toBeOne', fn () => $this->toBe(1));
+function skipUnlessFortifyHas(string $feature, ?string $message = null): void
+{
+    if (! Features::enabled($feature)) {
+        TestCase::markTestSkipped($message ?? "Fortify feature [{$feature}] is not enabled.");
+    }
+}
+
+function enableTwoFactor(): void
+{
+    Features::twoFactorAuthentication(['confirm' => true, 'confirmPassword' => true]);
+}
+
+function createPasskeyFor(User $user, string $credentialId = 'cred-1'): Passkey
+{
+    return Passkey::unguarded(fn (): Passkey => $user->passkeys()->create([
+        'name' => 'Key',
+        'credential_id' => $credentialId,
+        'credential' => [],
+    ]));
+}
+
+function verificationUrl(string|int $id, string $email): string
+{
+    return URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+        'id' => $id,
+        'hash' => sha1($email),
+    ]);
+}

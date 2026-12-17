@@ -77,11 +77,7 @@ test('update password rejects an incorrect current password without http', funct
 test('deactivate account transitions an active user and preserves the record and passkeys', function () {
     $user = User::factory()->create();
     $hash = $user->password;
-    Passkey::unguarded(fn () => $user->passkeys()->create([
-        'name' => 'Key',
-        'credential_id' => 'cred-1',
-        'credential' => [],
-    ]));
+    createPasskeyFor($user);
 
     resolve(DeactivateAccount::class)->handle($user, 'password');
 

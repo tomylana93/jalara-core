@@ -38,8 +38,10 @@ test('concrete application actions declare a public typed instance handle', func
             continue;
         }
 
+        expect(class_exists($name))->toBeTrue('Expected a PSR-4 Action class at '.$path);
+
         if (! class_exists($name)) {
-            $this->fail('Expected a PSR-4 Action class at '.$path);
+            continue;
         }
 
         $class = new ReflectionClass($name);

@@ -5,10 +5,13 @@ declare(strict_types=1);
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\get;
+
 test('guests receive the explicit guest shared contract', function () {
     config(['app.name' => 'Acme Operations']);
 
-    $this->get(route('home'))
+    get(route('home'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('app', ['name' => 'Acme Operations'])
             ->where('auth', ['user' => null])
@@ -22,7 +25,7 @@ test('authenticated users receive only the allowlisted user summary', function (
         'email' => 'ada@example.com',
     ]);
 
-    $this->actingAs($user)
+    actingAs($user)
         ->get(route('dashboard'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('auth.user', [
@@ -37,7 +40,7 @@ test('authenticated users receive only the allowlisted user summary', function (
 });
 
 test('the desktop sidebar preference follows the sidebar cookie', function (string $cookie, bool $expected) {
-    $this->actingAs(User::factory()->create())
+    actingAs(User::factory()->create())
         ->withUnencryptedCookie('sidebar_state', $cookie)
         ->get(route('dashboard'))
         ->assertInertia(fn (Assert $page) => $page->where('preferences.sidebarOpen', $expected));
