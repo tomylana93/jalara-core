@@ -35,7 +35,6 @@ jobs:
           --health-retries 10
 
     env:
-      APP_ENV: local
       APP_DEBUG: 'true'
 
       DB_HOST: 127.0.0.1
@@ -71,6 +70,9 @@ jobs:
         run: docker exec "$POSTGRES_CONTAINER" createdb --username "$DB_USERNAME" "$DB_TEST_DATABASE"
 
       - name: Install Dependencies
+        # No .env exists yet; without this Laravel defaults to production and refuses to boot with debug on.
+        env:
+          APP_ENV: local
         run: |
           composer install --no-interaction --prefer-dist
           npm ci
