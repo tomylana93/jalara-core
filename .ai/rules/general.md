@@ -22,3 +22,6 @@ Review production advisories (`npm audit --omit=dev`, `composer audit --locked -
 
 ## Local quality verification
 Before declaring backend implementation or refactoring complete, run `composer test`, `composer types:coverage` and `composer test:coverage`; both coverage thresholds stay at 100%. For frontend changes, run the applicable build, formatting, linting, TypeScript and frontend tests (`npm run build`, `npm run check`, `npm run types:check`, `npm run test`, plus the SSR build when SSR compatibility is affected), using the README's split workflow when PHP and Node run in different environments. `composer test:tia` (Pest TIA) is for fast local feedback only; its results never replace final full-suite verification. Mandatory CI remains `composer ci:check`, without TIA, coverage thresholds or dependency audits. Do not lower thresholds, bypass checks, weaken assertions or report unexecuted checks as passing; report unavailable runtimes or coverage drivers explicitly.
+
+## Branch only on explicit request
+Create a new branch only when the developer explicitly asks for one. Otherwise do the work, commit and push directly on `main`, so the history stays linear and no unrequested branches or pull requests accumulate. Commit and push still require the developer's request.
