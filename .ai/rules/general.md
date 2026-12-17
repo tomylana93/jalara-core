@@ -6,7 +6,7 @@ paths:
 # General
 
 ## Independent source scaffold
-Approved architecture contract. This repository is a source scaffold, not a shared runtime. Each derived application owns its code, database, secrets, branding and release lifecycle. Do not add runtime dependencies on the foundation repository or assume access to it or to untracked planning documents. Adopt foundation changes as reviewed, focused source ports; dependency updates must never replace application-owned source.
+This repository is a source scaffold, not a shared runtime. Each derived application owns its code, database, secrets, branding and release lifecycle. Do not add runtime dependencies on the foundation repository or assume access to it or to untracked planning documents. Adopt foundation changes as reviewed, focused source ports; dependency updates must never replace application-owned source.
 
 ## Supported runtime baseline
 Supported stack: Laravel 13, PHP 8.5, PostgreSQL 18 and Node 26 with npm. Keep `composer.json`, the `package.json` engines, `.php-version`, `.node-version` and CI aligned when the baseline changes. Do not add SQLite, MySQL or other database support, and do not introduce pnpm, Yarn or Bun files or commands.
