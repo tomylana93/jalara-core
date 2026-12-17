@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\Identity\UserStatus;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
+use Inertia\Support\SessionKey;
 use Inertia\Testing\AssertableInertia as Assert;
 
 use function Pest\Laravel\actingAs;
@@ -128,7 +129,8 @@ test('user can deactivate their account and is signed out', function () {
         ->post(route('profile.deactivate'), ['password' => 'password'])
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('login'))
-        ->assertSessionHas('status', 'Your account has been deactivated.');
+        ->assertSessionHas('status', 'Your account has been deactivated.')
+        ->assertSessionHas(SessionKey::CLEAR_HISTORY, true);
 
     assertGuest();
     expect($user->fresh())->not->toBeNull()

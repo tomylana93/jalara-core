@@ -9,6 +9,7 @@ const props = defineProps<{
 }>();
 
 const page = usePage();
+const appName = import.meta.env.VITE_APP_NAME || 'Home';
 </script>
 
 <template>
@@ -22,6 +23,6 @@ const page = usePage();
         "
         aria-hidden="true"
     >
-        {{ getInitials(page.props.app.name) }}
+        {{ getInitials(page.props.app?.name ?? appName) }}
     </span>
 </template>

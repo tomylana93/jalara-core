@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -37,6 +38,9 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+        Inertia::encryptHistory($user !== null);
+
         return [
             ...parent::share($request),
             'app' => [
@@ -44,7 +48,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'auth' => [
                 // Explicit allowlist: never serialize the full model to every page.
-                'user' => $request->user()?->only(['id', 'name', 'email']),
+                'user' => $user?->only(['id', 'name', 'email']),
             ],
             'preferences' => [
                 'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',

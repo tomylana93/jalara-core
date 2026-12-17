@@ -57,6 +57,7 @@ class ProfileController extends Controller
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        Inertia::clearHistory();
 
         return to_route('login')->with('status', __('Your account has been deactivated.'));
     }

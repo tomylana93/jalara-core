@@ -66,3 +66,18 @@ Pest checks application Action signatures, direct transport dependencies, model 
 `npm run check` runs the Vite Plus format and Oxlint checks and rejects tracked files under the three generated Wayfinder directories. The import rules match source specifiers in app-owned Vue and TypeScript scripts, including static re-exports. Keep feature domains registered in `vite.config.ts`. These rules cover canonical aliases and normal relative imports. They do not resolve arbitrary alternate aliases, computed imports, or indirect paths with redundant segments. Review those cases, page-only ownership, tokens and accessibility in code and browser checks. Registry primitives and generated files are excluded from Oxlint.
 
 `npm run test` runs bundled Vitest in Node. Add tests for significant client behavior and regressions. There is no frontend percentage threshold. Use a browser for native zoom, keyboard behavior, toast history and WebAuthn ceremonies.
+
+## Production and operations
+
+Set `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true` and an HTTPS `APP_URL`. The app refuses to boot with debug enabled in production. Deploy the built assets with the release and keep `public/hot` out of production. If TLS terminates at a proxy, configure Laravel to trust that proxy and have the proxy replace any client-supplied `X-Request-Id` before forwarding. The short reference on a 500 page matches the beginning of the request ID in application logs.
+
+Run the browser smoke suite locally against the dedicated PostgreSQL test database with built assets and the Vite dev server stopped. In an environment with PHP and Node available together, run:
+
+```sh
+npx playwright install chromium
+composer test:browser
+```
+
+For Lerd's Alpine PHP container, use `lerd pest:browser install` to install Chromium in the test runtime.
+
+Playwright is pinned to 1.65.0 because 1.66.0 exits when Pest closes the browser server's standard input.
