@@ -146,7 +146,6 @@ test('account actions preserve their exact input and result contracts', function
     'update profile' => [UpdateProfile::class, [
         ['actor', User::class, false],
         ['name', 'string', false],
-        ['email', 'string', false],
     ]],
     'update password' => [UpdatePassword::class, [
         ['actor', User::class, false],

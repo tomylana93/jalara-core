@@ -18,13 +18,17 @@ return new class extends Migration
         Schema::create('users', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('name');
-            $table->string('email')->unique();
+            $table->string('email');
+            $table->string('pending_email')->nullable();
+            $table->string('security_stamp');
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->string('status')->default(UserStatus::Active);
             $table->rememberToken();
             $table->timestamps();
         });
+
+        DB::statement('CREATE UNIQUE INDEX users_email_lower_unique ON users (lower(email))');
 
         DB::statement("
             ALTER TABLE users

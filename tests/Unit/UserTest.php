@@ -11,6 +11,8 @@ test('mass assignment excludes protected user attributes', function () {
         'email' => 'superadmin@jalara.dev',
         'email_verified_at' => '2026-01-01 00:00:00',
         'status' => UserStatus::Suspended->value,
+        'pending_email' => 'pending@example.com',
+        'security_stamp' => 'injected',
     ]);
 
     expect($user->getAttributes())->toEqual([

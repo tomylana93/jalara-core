@@ -93,3 +93,10 @@ test('correct password must be provided to update password', function () {
         ->assertSessionHasErrors('current_password')
         ->assertRedirect(route('security.edit'));
 });
+
+test('security page requires confirmation again after three hours', function () {
+    $this->actingAs(User::factory()->create())
+        ->withSession(['auth.password_confirmed_at' => now()->subHours(3)->subSecond()->getTimestamp()])
+        ->get(route('security.edit'))
+        ->assertRedirect(route('password.confirm'));
+});

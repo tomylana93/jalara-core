@@ -36,3 +36,16 @@ test('new users can register', function () {
     expect(Str::isUuid($user->id, 7))->toBeTrue()
         ->and($user->status)->toBe(UserStatus::Active);
 });
+
+test('registration returns a validation error for a differently cased existing email', function () {
+    User::factory()->create(['email' => 'Test@Example.com']);
+
+    post(route('register.store'), [
+        'name' => 'Another User',
+        'email' => 'test@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ])->assertSessionHasErrors('email');
+
+    expect(User::query()->count())->toBe(1);
+});

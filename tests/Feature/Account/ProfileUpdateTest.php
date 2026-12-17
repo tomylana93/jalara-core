@@ -21,7 +21,8 @@ test('profile page is displayed', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('account/Profile')
-            ->where('mustVerifyEmail', false),
+            ->where('mustVerifyEmail', false)
+            ->where('pendingEmail', null),
         );
 });
 
@@ -53,7 +54,7 @@ test('appearance page is displayed', function () {
         ->assertInertia(fn (Assert $page) => $page->component('account/Appearance'));
 });
 
-test('profile information can be updated', function () {
+test('profile information can be updated without changing the sign-in email', function () {
     $user = User::factory()->create();
 
     actingAs($user)
@@ -64,62 +65,9 @@ test('profile information can be updated', function () {
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('profile.edit'));
 
-    $user->refresh();
-
-    expect($user->name)->toBe('Test User')
-        ->and($user->email)->toBe('test@example.com')
-        ->and($user->email_verified_at)->toBeNull();
-});
-
-test('email is stored in lowercase so the user can still log in', function () {
-    $user = User::factory()->create();
-
-    actingAs($user)
-        ->patch(route('profile.update'), [
-            'name' => 'Test User',
-            'email' => 'Test@Example.com',
-        ])
-        ->assertSessionHasNoErrors();
-
-    expect($user->refresh()->email)->toBe('test@example.com');
-
-    post(route('logout'));
-
-    post(route('login.store'), [
-        'email' => 'Test@Example.com',
-        'password' => 'password',
-    ]);
-
-    assertAuthenticatedAs($user);
-});
-
-test('email must be unique regardless of case', function () {
-    User::factory()->create(['email' => 'taken@example.com']);
-
-    $user = User::factory()->create();
-
-    actingAs($user)
-        ->from(route('profile.edit'))
-        ->patch(route('profile.update'), [
-            'name' => 'Test User',
-            'email' => 'Taken@Example.com',
-        ])
-        ->assertSessionHasErrors('email')
-        ->assertRedirect(route('profile.edit'));
-});
-
-test('email verification status is unchanged when the email address is unchanged', function () {
-    $user = User::factory()->create();
-
-    actingAs($user)
-        ->patch(route('profile.update'), [
-            'name' => 'Test User',
-            'email' => $user->email,
-        ])
-        ->assertSessionHasNoErrors()
-        ->assertRedirect(route('profile.edit'));
-
-    expect($user->refresh()->email_verified_at)->not->toBeNull();
+    expect($user->fresh()->name)->toBe('Test User')
+        ->and($user->fresh()->email)->toBe($user->email)
+        ->and($user->fresh()->email_verified_at)->not->toBeNull();
 });
 
 test('user can deactivate their account and is signed out', function () {

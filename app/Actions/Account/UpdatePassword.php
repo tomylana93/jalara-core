@@ -4,29 +4,27 @@ declare(strict_types=1);
 
 namespace App\Actions\Account;
 
+use App\Actions\Identity\RevokeUserSessions;
 use App\Models\User;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\DB;
 use SensitiveParameter;
 
 final readonly class UpdatePassword
 {
-    /**
-     * Change the actor's own password after verifying the current one.
-     *
-     * @throws ValidationException when the current password is incorrect
-     */
+    public function __construct(
+        private VerifyAccountPassword $verifyPassword,
+        private RevokeUserSessions $revokeSessions,
+    ) {}
+
     public function handle(
         User $actor,
         #[SensitiveParameter] string $currentPassword,
         #[SensitiveParameter] string $newPassword,
     ): void {
-        if (! Hash::check($currentPassword, $actor->getAuthPassword())) {
-            throw ValidationException::withMessages([
-                'current_password' => __('validation.current_password'),
-            ]);
-        }
-
-        $actor->update(['password' => $newPassword]);
+        DB::transaction(function () use ($actor, $currentPassword, $newPassword): void {
+            $this->verifyPassword->handle($actor, $currentPassword, 'current_password');
+            $actor->update(['password' => $newPassword]);
+            $this->revokeSessions->handle($actor);
+        });
     }
 }

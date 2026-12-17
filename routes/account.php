@@ -14,7 +14,17 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('account/profile', [ProfileController::class, 'update'])
         ->middleware('throttle:account-write')
         ->name('profile.update');
+
+    Route::post('account/profile/email', [ProfileController::class, 'requestEmailChange'])
+        ->middleware('throttle:account-write')
+        ->name('profile.email.request');
 });
+
+Route::get('account/profile/email/{user}/{hash}', [ProfileController::class, 'confirmEmailChange'])
+    ->whereUuid('user')
+    ->where('hash', '[a-f0-9]{64}')
+    ->middleware('signed')
+    ->name('profile.email.confirm');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('account/profile/deactivate', [ProfileController::class, 'deactivate'])
@@ -28,6 +38,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('account/password', [SecurityController::class, 'update'])
         ->middleware('throttle:6,1')
         ->name('user-password.update');
+
+    Route::post('account/security/sessions/logout-others', [SecurityController::class, 'logoutOtherSessions'])
+        ->middleware('throttle:account-write')
+        ->name('security.sessions.logout-others');
 
     Route::inertia('account/appearance', 'account/Appearance')->name('appearance.edit');
 });

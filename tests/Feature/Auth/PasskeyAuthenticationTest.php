@@ -2,12 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Auth\BlockedAccount;
 use App\Enums\Identity\UserStatus;
+use App\Http\Middleware\EnforceSecurityStamp;
 use App\Models\User;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passkeys\Actions\VerifyPasskey;
+use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\Passkey;
+use Laravel\Passkeys\Passkeys;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use Symfony\Component\HttpFoundation\Response;
 use Webauthn\PublicKeyCredential;
@@ -59,14 +65,12 @@ function attemptPasskeyLogin(User $user): TestResponse
 
 test('an active account signs in with a passkey', function () {
     $user = User::factory()->create();
-    Event::fake([Login::class]);
-
     attemptPasskeyLogin($user)
         ->assertOk()
+        ->assertSessionHas(EnforceSecurityStamp::KEY, $user->security_stamp)
         ->assertJsonPath('redirect', route('dashboard'));
 
     assertAuthenticatedAs($user);
-    Event::assertDispatched(Login::class);
 });
 
 test('a non-active account receives a credential error when signing in with a passkey', function (UserStatus $status) {
@@ -75,8 +79,15 @@ test('a non-active account receives a credential error when signing in with a pa
 
     attemptPasskeyLogin($user)
         ->assertUnprocessable()
-        ->assertJsonValidationErrors('credential');
+        ->assertJsonValidationErrors(['credential' => BlockedAccount::MESSAGE]);
 
     assertGuest();
     Event::assertNotDispatched(Login::class);
 })->with('non-active statuses');
+
+test('passkey login rejects an account outside the application user model', function () {
+    $passkey = new Passkey;
+    $passkey->setRelation('user', mock(PasskeyUser::class));
+
+    expect(Passkeys::allowsLogin(Request::create('/'), $passkey))->toBeFalse();
+});

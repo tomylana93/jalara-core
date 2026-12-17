@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Account;
 
+use App\Actions\Account\LogoutOtherSessions;
 use App\Actions\Account\UpdatePassword;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnforceSecurityStamp;
+use App\Http\Requests\Account\LogoutOtherSessionsRequest;
 use App\Http\Requests\Account\TwoFactorAuthenticationRequest;
 use App\Http\Requests\Account\UpdatePasswordRequest;
+use App\Queries\Account\ListSessions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
@@ -20,9 +24,10 @@ class SecurityController extends Controller
     /**
      * Show the user's security page.
      */
-    public function edit(TwoFactorAuthenticationRequest $request): Response
+    public function edit(TwoFactorAuthenticationRequest $request, ListSessions $sessions): Response
     {
         $props = [
+            'sessions' => $sessions->handle($request->user(), $request->session()->getId()),
             'canManageTwoFactor' => Features::canManageTwoFactorAuthentication(),
             'canManagePasskeys' => Features::canManagePasskeys(),
             'passkeys' => Features::canManagePasskeys()
@@ -65,7 +70,23 @@ class SecurityController extends Controller
             $request->safe()->string('password')->toString(),
         );
 
+        $request->session()->regenerate(true);
+        $request->session()->put(EnforceSecurityStamp::KEY, $request->user()->security_stamp);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
+
+        return back();
+    }
+
+    public function logoutOtherSessions(LogoutOtherSessionsRequest $request, LogoutOtherSessions $logout): RedirectResponse
+    {
+        $logout->handle(
+            $request->user(),
+            $request->safe()->string('session_password')->toString(),
+            $request->session()->getId(),
+        );
+
+        $request->session()->put(EnforceSecurityStamp::KEY, $request->user()->security_stamp);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Other sessions logged out.')]);
 
         return back();
     }

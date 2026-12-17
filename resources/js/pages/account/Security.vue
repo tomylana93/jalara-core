@@ -14,9 +14,17 @@ import { focusFirstError } from '@/lib/forms';
 import { edit as editProfile } from '@/routes/profile';
 import { edit } from '@/routes/security';
 
+type SessionSummary = {
+    device: string;
+    ip: string | null;
+    lastActive: string;
+    current: boolean;
+};
+
 // oxfmt-ignore
 type Props = {
     passwordRules: string;
+    sessions: SessionSummary[];
 } & ManagePasskeysProps &
     ManageTwoFactorProps;
 
@@ -50,6 +58,19 @@ const submit = () =>
         onSuccess: () => form.reset(),
         onError: (errors) => {
             form.reset();
+            focusFirstError(errors);
+        },
+    });
+type LogoutSessionsForm = { session_password: string };
+
+const sessionsForm = useForm<LogoutSessionsForm>({ session_password: '' });
+
+const logoutOtherSessions = () =>
+    sessionsForm.submit(SecurityController.logoutOtherSessions(), {
+        preserveScroll: true,
+        onSuccess: () => sessionsForm.reset(),
+        onError: (errors) => {
+            sessionsForm.reset();
             focusFirstError(errors);
         },
     });
@@ -117,6 +138,63 @@ const submit = () =>
             >
                 <Spinner v-if="form.processing" />
                 Update password
+            </Button>
+        </form>
+    </section>
+
+    <section class="space-y-6" aria-labelledby="sessions">
+        <SectionHeading
+            id="sessions"
+            title="Sessions"
+            description="Review where you are signed in and log out other devices."
+        />
+
+        <ul
+            v-if="sessions.length"
+            class="divide-y divide-border rounded-lg border"
+        >
+            <li v-for="(session, index) in sessions" :key="index" class="p-4">
+                <p class="font-medium">
+                    {{ session.device }}
+                    <span
+                        v-if="session.current"
+                        class="text-sm font-normal text-muted-foreground"
+                    >
+                        · This device
+                    </span>
+                </p>
+                <p class="text-sm text-muted-foreground">
+                    {{ session.ip ?? 'Unknown IP' }} · Last active
+                    {{ session.lastActive }}
+                </p>
+            </li>
+        </ul>
+        <p v-else class="text-sm text-muted-foreground">
+            No sessions to display.
+        </p>
+
+        <form
+            class="space-y-6"
+            novalidate
+            @submit.prevent="logoutOtherSessions"
+        >
+            <FormField
+                id="session_password"
+                label="Current password"
+                :error="sessionsForm.errors.session_password"
+                v-slot="field"
+            >
+                <PasswordInput
+                    v-bind="field"
+                    v-model="sessionsForm.session_password"
+                    name="session_password"
+                    autocomplete="current-password"
+                    required
+                />
+            </FormField>
+            <Button type="submit" :disabled="sessionsForm.processing">
+                <Spinner v-if="sessionsForm.processing" />
+                Log out other sessions
             </Button>
         </form>
     </section>

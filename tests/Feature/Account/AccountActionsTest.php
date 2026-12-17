@@ -9,50 +9,28 @@ use App\Enums\Identity\UserStatus;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passkeys\Passkey;
 
-test('update profile canonicalizes the email and resets verification when it changes', function () {
+test('update profile modifies the name and preserves the email and its verification', function () {
     $user = User::factory()->create();
 
-    resolve(UpdateProfile::class)->handle($user, 'New Name', 'New@Example.com');
+    resolve(UpdateProfile::class)->handle($user, 'New Name');
 
-    $user->refresh();
-
-    expect($user->name)->toBe('New Name')
-        ->and($user->email)->toBe('new@example.com')
-        ->and($user->email_verified_at)->toBeNull();
+    expect($user->fresh()->name)->toBe('New Name')
+        ->and($user->fresh()->email)->toBe($user->email)
+        ->and($user->fresh()->email_verified_at)->not->toBeNull();
 });
 
-test('update profile keeps verification when only the email case differs', function () {
-    $user = User::factory()->create(['email' => 'same@example.com']);
+test('the database rejects case-only email duplicates and leaves the transaction usable', function () {
+    User::factory()->create(['email' => 'Foo@x.test']);
 
-    resolve(UpdateProfile::class)->handle($user, 'New Name', 'SAME@example.com');
-
-    expect($user->refresh()->email_verified_at)->not->toBeNull();
-});
-
-test('update profile translates an email unique violation and keeps the transaction usable', function () {
-    User::factory()->create(['email' => 'taken@example.com']);
-    $user = User::factory()->create();
-
-    expect(fn () => resolve(UpdateProfile::class)->handle($user, 'Name', 'Taken@Example.com'))
-        ->toThrow(function (ValidationException $exception) {
-            expect($exception->errors())->toHaveKey('email');
-        });
-
-    // The outer RefreshDatabase transaction must still accept queries (no 25P02).
-    expect(User::query()->count())->toBe(2);
-});
-
-test('update profile propagates unrelated unique violations', function () {
-    $other = User::factory()->create();
-    $user = User::factory()->create();
-    $user->id = $other->id;
-
-    expect(fn () => resolve(UpdateProfile::class)->handle($user, 'Name', $user->email))
-        ->toThrow(UniqueConstraintViolationException::class);
+    expect(fn () => DB::transaction(
+        fn () => User::factory()->create(['email' => 'foo@x.test'])
+    ))->toThrow(UniqueConstraintViolationException::class)
+        ->and(User::query()->count())->toBe(1);
 });
 
 test('update password changes the hash with the correct current password', function () {

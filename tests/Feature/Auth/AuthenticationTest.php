@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\EnforceSecurityStamp;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
 
@@ -75,4 +78,37 @@ test('users are rate limited', function () {
         'password' => 'wrong-password',
     ])
         ->assertTooManyRequests();
+});
+
+test('sign in upgrades a legacy password hash and stamps the session', function () {
+    $oldHash = password_hash('password', PASSWORD_BCRYPT, ['cost' => 5]);
+    $user = User::factory()->create();
+    DB::table('users')->where('id', $user->id)->update(['password' => $oldHash]);
+
+    post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect(route('dashboard', absolute: false))
+        ->assertSessionHas(EnforceSecurityStamp::KEY, $user->security_stamp);
+
+    expect($user->fresh()->password)->not->toBe($oldHash)
+        ->and(Hash::check('password', $user->fresh()->password))->toBeTrue();
+});
+
+test('a delayed sign in hash upgrade cannot overwrite a concurrent password change', function () {
+    $user = User::factory()->create();
+    $changedHash = Hash::make('new-password');
+
+    Hash::shouldReceive('check')->once()->with('password', $user->password)->andReturnTrue();
+    Hash::shouldReceive('needsRehash')->once()->with($user->password)->andReturnTrue();
+    Hash::shouldReceive('make')->once()->with('password')
+        ->andReturnUsing(function () use ($user, $changedHash): string {
+            DB::table('users')->where('id', $user->id)->update(['password' => $changedHash]);
+
+            return $user->password;
+        });
+
+    post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertSessionHasErrors(['email' => trans('auth.failed')]);
+
+    assertGuest();
+    expect($user->fresh()->password)->toBe($changedHash);
 });

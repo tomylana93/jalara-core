@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use App\Enums\Identity\UserStatus;
+use App\Http\Middleware\EnforceSecurityStamp;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
 use Laravel\Fortify\Features;
 use Laravel\Passkeys\Passkey;
@@ -46,4 +48,14 @@ function verificationUrl(string|int $id, string $email): string
         'id' => $id,
         'hash' => sha1($email),
     ]);
+}
+
+/**
+ * Starts a session for the user the way the guard stores it, without going through actingAs().
+ *
+ * @return array<string, string>
+ */
+function sessionFor(User $user): array
+{
+    return [Auth::guard()->getName() => $user->id, EnforceSecurityStamp::KEY => $user->security_stamp];
 }

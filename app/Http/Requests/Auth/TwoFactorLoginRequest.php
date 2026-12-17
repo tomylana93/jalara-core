@@ -4,50 +4,84 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Auth;
 
-use Illuminate\Auth\SessionGuard;
-use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Contracts\Auth\StatefulGuard;
+use App\Auth\BlockedAccount;
+use App\Enums\Identity\UserStatus;
+use App\Models\User;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\FailedTwoFactorLoginResponse;
 use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest as FortifyTwoFactorLoginRequest;
 use Override;
 
-/**
- * Resolves the pending two-factor user through the guard's user provider instead of the bare model,
- * so an account that stops being active mid-challenge is rejected before any code or recovery code
- * is checked, events fire or a session is established.
- */
 class TwoFactorLoginRequest extends FortifyTwoFactorLoginRequest
 {
-    /**
-     * Determine if there is an active challenged user in the current session.
-     */
     #[Override]
     public function hasChallengedUser(): bool
     {
-        return $this->challengedUser !== null || $this->retrieveChallengedUser() instanceof Authenticatable;
+        return $this->retrieveChallengedUser() instanceof User;
     }
 
-    /**
-     * Get the active user that is attempting the two-factor challenge.
-     */
     #[Override]
-    public function challengedUser(): Authenticatable
+    public function challengedUser(): User
     {
         return $this->challengedUser ??= $this->retrieveChallengedUser()
             ?? throw new HttpResponseException(resolve(FailedTwoFactorLoginResponse::class)->toResponse($this));
     }
 
-    /**
-     * Retrieve the pending user through the guard's (active-only) user provider.
-     */
-    private function retrieveChallengedUser(): ?Authenticatable
+    #[Override]
+    public function hasValidCode(): bool
     {
-        $id = $this->session()->get('login.id');
+        if (! parent::hasValidCode()) {
+            return false;
+        }
 
-        /** @var SessionGuard $guard Fortify binds its stateful guard; the web guard is session based. */
-        $guard = resolve(StatefulGuard::class);
+        $this->ensureAccountIsActive();
 
-        return $id === null ? null : $guard->getProvider()->retrieveById($id);
+        return true;
+    }
+
+    #[Override]
+    public function validRecoveryCode(): ?string
+    {
+        $code = parent::validRecoveryCode();
+
+        if ($code !== null) {
+            $this->ensureAccountIsActive();
+        }
+
+        return $code;
+    }
+
+    private function retrieveChallengedUser(): ?User
+    {
+        $stamp = $this->session()->get('login.security_stamp');
+
+        if (! is_string($stamp) || ! $this->session()->has('login.id')) {
+            return null;
+        }
+
+        $query = User::query()->whereKey($this->session()->get('login.id'));
+
+        // The POST transaction holds this lock through Fortify's recovery-code replacement and login.
+        $user = ($this->isMethod('POST') ? $query->lockForUpdate() : $query)->first();
+
+        if ($user === null || ! $user->hasEnabledTwoFactorAuthentication() ||
+            ($user->status === UserStatus::Active && $stamp !== $user->security_stamp)) {
+            return null;
+        }
+
+        return $user;
+    }
+
+    private function ensureAccountIsActive(): void
+    {
+        $this->session()->forget('login.security_stamp');
+
+        if ($this->challengedUser()->status !== UserStatus::Active) {
+            $this->session()->forget('login.remember');
+
+            throw ValidationException::withMessages(['email' => __(BlockedAccount::MESSAGE)])
+                ->redirectTo(route('login'));
+        }
     }
 }
