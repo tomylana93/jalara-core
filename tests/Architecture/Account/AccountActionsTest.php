@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\Session;
 
 test('concrete application actions declare a public typed instance handle', function () {
-    $actions = dirname(__DIR__, 2).'/app/Actions';
+    $actions = dirname(__DIR__, 3).'/app/Actions';
 
     foreach ((new Filesystem)->allFiles($actions) as $file) {
         $path = $file->getRelativePathname();

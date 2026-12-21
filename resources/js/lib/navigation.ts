@@ -8,6 +8,7 @@ export type NavigationLink = {
     id: string;
     label: string;
     href: RouteDefinition<'get'>;
+    permission?: string;
     icon?: LucideIcon;
 };
 
@@ -38,7 +39,7 @@ export type BreadcrumbItem = {
 
 /**
  * The authenticated sidebar navigation, in display order. Add a domain by
- * appending a group or items here; shell components render it unchanged.
+ * appending a group or items here.
  * Client visibility is presentation only: routes enforce authorization.
  */
 export const navigation: NavigationGroup[] = [
@@ -60,6 +61,29 @@ export function isNavigationParent(
     item: NavigationItem,
 ): item is NavigationParent {
     return 'children' in item;
+}
+
+export function filterNavigation(
+    groups: NavigationGroup[],
+    permissions: readonly string[],
+): NavigationGroup[] {
+    const canSee = (link: NavigationLink): boolean =>
+        link.permission === undefined || permissions.includes(link.permission);
+
+    return groups
+        .map((group) => ({
+            ...group,
+            items: group.items.flatMap((item): NavigationItem[] => {
+                if (isNavigationParent(item)) {
+                    const children = item.children.filter(canSee);
+
+                    return children.length > 0 ? [{ ...item, children }] : [];
+                }
+
+                return canSee(item) ? [item] : [];
+            }),
+        }))
+        .filter((group) => group.items.length > 0);
 }
 
 const pathOf = (url: string): string =>

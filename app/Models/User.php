@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\Identity\Permission;
 use App\Enums\Identity\UserStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
@@ -18,6 +19,7 @@ use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property string $id
@@ -40,7 +42,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasUuids, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasFactory, HasRoles, HasUuids, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /**
      * Default attribute values; mirrors the database default so new instances are active before a refresh.
@@ -50,6 +52,19 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected $attributes = [
         'status' => UserStatus::Active->value,
     ];
+
+    public function hasDirectPermission(mixed $permission): bool
+    {
+        return false;
+    }
+
+    /** @return list<string> */
+    public function effectivePermissionNames(): array
+    {
+        $granted = $this->getPermissionsViaRoles()->where('guard_name', 'web')->pluck('name')->all();
+
+        return array_values(array_intersect(array_column(Permission::cases(), 'value'), $granted));
+    }
 
     protected static function booted(): void
     {

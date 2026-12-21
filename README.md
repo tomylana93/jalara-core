@@ -6,7 +6,10 @@ Use PHP 8.5 with `pdo_pgsql`, Composer 2, PostgreSQL 18, and Node 26 with its bu
 
 1. Provision two PostgreSQL databases, one for the application and one for tests. Fill in the connection settings in `.env` or supply them through the process environment. `DB_URL` can supply the application connection. Always set `DB_TEST_DATABASE` to a separate database name. If `.env` is missing, setup creates it from `.env.example`. Fill in the settings and rerun setup if validation stops there.
 2. Run `composer setup` to install locked dependencies, verify the application connection, initialize a missing application key, and build assets. The build generates the Wayfinder files required by the frontend checks.
-3. Run `php artisan migrate` after confirming the target database and reviewing pending migrations. Run `composer dev` to start the local development processes when PHP and Node 26 share the same environment.
+3. Run `php artisan migrate` after confirming the target database and reviewing pending migrations.
+4. Run `php artisan identity:sync-authorization` to synchronize the permission catalog and administrator role.
+5. Run `php artisan identity:create-admin` interactively to create the first administrator.
+6. Run `composer dev` to start the local development processes when PHP and Node 26 share the same environment.
 
 Setup runs with `APP_ENV=local`. It preserves valid keys supplied by the process environment or the selected environment file. If setup finds cached configuration, confirm that the existing key is stored in your environment or `.env` before running `php artisan config:clear` and retrying. Use your deployment workflow to provision and migrate production.
 
@@ -70,6 +73,8 @@ Pest checks application Action signatures, direct transport dependencies, model 
 ## Production and operations
 
 Set `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true` and an HTTPS `APP_URL`. The app refuses to boot with debug enabled in production. Deploy the built assets with the release and keep `public/hot` out of production. If TLS terminates at a proxy, configure Laravel to trust that proxy and have the proxy replace any client-supplied `X-Request-Id` before forwarding. The short reference on a 500 page matches the beginning of the request ID in application logs.
+
+Run `php artisan migrate` against the confirmed production database, then run `php artisan identity:sync-authorization`. On the first deployment, run `php artisan identity:create-admin` interactively to create the first administrator.
 
 Run the browser smoke suite locally against the dedicated PostgreSQL test database with built assets and the Vite dev server stopped. In an environment with PHP and Node available together, run:
 

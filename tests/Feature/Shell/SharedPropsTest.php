@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Enums\Identity\Permission as CatalogPermission;
+use App\Models\Permission;
+use App\Models\Role;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -14,7 +17,7 @@ test('guests receive the explicit guest shared contract', function () {
     get(route('home'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('app', ['name' => 'Acme Operations'])
-            ->where('auth', ['user' => null])
+            ->where('auth', ['user' => null, 'permissions' => []])
             ->where('preferences', ['sidebarOpen' => true]),
         );
 });
@@ -25,6 +28,11 @@ test('authenticated users receive only the allowlisted user summary', function (
         'email' => 'ada@example.com',
     ]);
 
+    $role = Role::factory()->create(['name' => 'reader']);
+    $permission = Permission::factory()->create(['name' => CatalogPermission::UsersView->value]);
+    $role->permissions()->attach($permission);
+    $user->assignRole($role);
+
     actingAs($user)
         ->get(route('dashboard'))
         ->assertInertia(fn (Assert $page) => $page
@@ -33,6 +41,7 @@ test('authenticated users receive only the allowlisted user summary', function (
                 'name' => 'Ada Lovelace',
                 'email' => 'ada@example.com',
             ])
+            ->where('auth.permissions', [CatalogPermission::UsersView->value])
             ->where('auth.user.id', fn (mixed $id): bool => is_string($id))
             ->missing('name')
             ->missing('sidebarOpen'),

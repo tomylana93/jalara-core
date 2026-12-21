@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { onUnmounted } from 'vue';
+import { computed, onUnmounted } from 'vue';
 import AppLogo from '@/components/layout/AppLogo.vue';
 import NavMain from '@/components/layout/NavMain.vue';
 import NavUser from '@/components/layout/NavUser.vue';
@@ -14,10 +14,13 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
-import { navigation } from '@/lib/navigation';
+import { filterNavigation, navigation } from '@/lib/navigation';
 import { dashboard } from '@/routes';
 
 const page = usePage();
+const visibleNavigation = computed(() =>
+    filterNavigation(navigation, page.props.auth.permissions),
+);
 const { setOpenMobile } = useSidebar();
 
 // The mobile drawer is transient: close it after every completed visit.
@@ -43,7 +46,7 @@ onUnmounted(router.on('navigate', () => setOpenMobile(false)));
         </SidebarHeader>
 
         <SidebarContent>
-            <NavMain :groups="navigation" />
+            <NavMain :groups="visibleNavigation" />
         </SidebarContent>
 
         <SidebarFooter>

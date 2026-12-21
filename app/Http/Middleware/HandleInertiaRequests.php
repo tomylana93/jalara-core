@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Middleware;
@@ -49,6 +50,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 // Explicit allowlist: never serialize the full model to every page.
                 'user' => $user?->only(['id', 'name', 'email']),
+                'permissions' => fn (): array => $user instanceof User ? $user->effectivePermissionNames() : [],
             ],
             'preferences' => [
                 'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
