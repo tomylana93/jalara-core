@@ -42,9 +42,9 @@ const activeItem = computed(() =>
             :description="activeItem?.description"
         />
 
-        <div class="flex flex-col gap-6 lg:flex-row lg:gap-12">
+        <div class="flex flex-col gap-6 xl:flex-row xl:gap-12">
             <nav
-                class="flex flex-wrap gap-1 lg:w-48 lg:shrink-0 lg:flex-col"
+                class="flex flex-wrap gap-1 xl:w-48 xl:shrink-0 xl:flex-col"
                 aria-label="Account"
             >
                 <Button
