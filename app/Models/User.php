@@ -53,6 +53,23 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         'status' => UserStatus::Active->value,
     ];
 
+    public function markEmailAsVerified(): bool
+    {
+        $verifiedAt = $this->freshTimestamp();
+
+        // A verification request can outlive the email address it authorized.
+        $verified = static::query()->whereKey($this->id)
+            ->where('email', $this->email)
+            ->whereNull('email_verified_at')
+            ->update(['email_verified_at' => $verifiedAt]) === 1;
+
+        if ($verified) {
+            $this->forceFill(['email_verified_at' => $verifiedAt])->syncOriginalAttribute('email_verified_at');
+        }
+
+        return $verified;
+    }
+
     public function hasDirectPermission(mixed $permission): bool
     {
         return false;

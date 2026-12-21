@@ -164,7 +164,7 @@ return [
     */
 
     'features' => [
-        Features::registration(),
+        ...(env('AUTH_REGISTRATION_ENABLED', false) ? [Features::registration()] : []),
         Features::resetPasswords(),
         Features::emailVerification(),
         Features::twoFactorAuthentication([

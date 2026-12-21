@@ -173,7 +173,6 @@ test('newly throttled endpoints reject requests above their limit', function (st
 })->with([
     ['POST', 'password.email', 5],
     ['POST', 'password.update', 5],
-    ['POST', 'register.store', 5],
     ['POST', 'two-factor.enable', 6],
     ['POST', 'two-factor.confirm', 6],
     ['DELETE', 'two-factor.disable', 6],

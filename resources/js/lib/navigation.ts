@@ -1,5 +1,6 @@
 import type { LucideIcon } from '@lucide/vue';
-import { LayoutDashboard } from '@lucide/vue';
+import { LayoutDashboard, Users } from '@lucide/vue';
+import { index as usersIndex } from '@/actions/App/Http/Controllers/Identity/UserController';
 import { dashboard } from '@/routes';
 import type { RouteDefinition } from '@/wayfinder';
 
@@ -52,6 +53,19 @@ export const navigation: NavigationGroup[] = [
                 label: 'Dashboard',
                 href: dashboard(),
                 icon: LayoutDashboard,
+            },
+        ],
+    },
+    {
+        id: 'administration',
+        label: 'Administration',
+        items: [
+            {
+                id: 'users',
+                label: 'Users',
+                href: usersIndex(),
+                permission: 'identity.users.view',
+                icon: Users,
             },
         ],
     },

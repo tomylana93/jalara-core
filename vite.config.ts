@@ -7,7 +7,7 @@ import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 const jsRoot = 'resources/js';
-const featureDomains = ['account', 'auth'];
+const featureDomains = ['account', 'auth', 'identity'];
 const importPrefix = String.raw`(?:@/|(?:\.\.?/)+)`;
 
 function restrictImports(files: string[], ...patterns: string[]) {
@@ -54,6 +54,8 @@ export default defineConfig({
             },
         }),
         wayfinder({
+            // Generate route helpers for both registration settings; set in PHP so wrapper shims cannot drop it.
+            command: `php -r '$_SERVER["AUTH_REGISTRATION_ENABLED"] = "true"; require "artisan";' -- wayfinder:generate`,
             formVariants: true,
         }),
     ]),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\Identity\Permission;
 use App\Enums\Identity\UserStatus;
 use Database\Factories\RoleFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -34,6 +35,14 @@ class Role extends SpatieRole
         $users = $this->users();
 
         return $users->where('status', UserStatus::Active)->whereNotNull('email_verified_at');
+    }
+
+    /** @param list<string> $effectivePermissionNames */
+    public function isDelegableWith(array $effectivePermissionNames): bool
+    {
+        return $this->guard_name === 'web'
+            && in_array(Permission::RolesAssign->value, $effectivePermissionNames, true)
+            && $this->permissions->pluck('name')->diff($effectivePermissionNames)->isEmpty();
     }
 
     public function isLastUsableAdministrator(User $user): bool

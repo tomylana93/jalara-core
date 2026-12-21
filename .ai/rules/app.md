@@ -19,3 +19,7 @@ Preserve the account and its data during self-deactivation. Require the actor's 
 
 ## Account status lifecycle and active-only authentication
 Use `App\Enums\Identity\UserStatus` and dedicated Actions for lifecycle transitions. Only active accounts may establish or restore authentication. Keep restored sessions and remember-me active-only and silent. Explicit sign-in may disclose a blocked account only after password and any required second factor, or a passkey, are verified. Reject blocked users before login, success events or recovery code consumption. Password reset and email verification never change status. Keep administrative suspension, reactivation and session revocation in Identity.
+
+## Administrative listings and authorization
+
+Use domain Tables under `app/Tables` for request-driven listings with allow-listed filters and sorts, bounded pagination and explicit resources. Use Policies for user management and record-level authorization.

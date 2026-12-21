@@ -86,3 +86,7 @@ composer test:browser
 For Lerd's Alpine PHP container, use `lerd pest:browser install` to install Chromium in the test runtime.
 
 Playwright is pinned to 1.65.0 because 1.66.0 exits when Pest closes the browser server's standard input.
+
+### Administrator recovery
+
+Use `php artisan identity:create-admin --force` to provision a recovery administrator with a new email address. Another usable administrator can reactivate a suspended or deactivated administrator through user management. Run `php artisan identity:sync-authorization` to restore the protected role and its permission catalog.
