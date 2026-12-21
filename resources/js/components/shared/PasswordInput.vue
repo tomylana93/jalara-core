@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { Eye, EyeOff } from '@lucide/vue';
+import { Eye, EyeOff, LockKeyhole } from '@lucide/vue';
 import { ref, useAttrs, useTemplateRef } from 'vue';
 import type { HTMLAttributes } from 'vue';
-import { Input } from '@/components/ui/input';
-import { cn } from 'cn';
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupButton,
+    InputGroupInput,
+} from '@/components/ui/input-group';
 
 defineOptions({ inheritAttrs: false });
 
@@ -23,25 +27,30 @@ defineExpose({
 </script>
 
 <template>
-    <div class="relative">
-        <Input
+    <InputGroup :class="props.class">
+        <InputGroupInput
             v-focus="props.autofocus"
             ref="inputRef"
             v-model="model"
-            :type="showPassword ? 'text' : 'password'"
-            :class="cn('pr-10', props.class)"
             v-bind="attrs"
+            :type="showPassword ? 'text' : 'password'"
         />
-        <button
-            type="button"
-            class="absolute inset-y-0 right-0 flex items-center rounded-r-md px-3 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-            aria-label="Show password"
-            :aria-pressed="showPassword"
-            :aria-controls="attrs.id as string | undefined"
-            @click="showPassword = !showPassword"
-        >
-            <EyeOff v-if="showPassword" class="size-4" aria-hidden="true" />
-            <Eye v-else class="size-4" aria-hidden="true" />
-        </button>
-    </div>
+        <InputGroupAddon>
+            <LockKeyhole aria-hidden="true" />
+        </InputGroupAddon>
+        <InputGroupAddon align="inline-end">
+            <InputGroupButton
+                type="button"
+                size="icon-xs"
+                :disabled="attrs.disabled as boolean | undefined"
+                :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                :aria-pressed="showPassword"
+                :aria-controls="attrs.id as string | undefined"
+                @click="showPassword = !showPassword"
+            >
+                <EyeOff v-if="showPassword" aria-hidden="true" />
+                <Eye v-else aria-hidden="true" />
+            </InputGroupButton>
+        </InputGroupAddon>
+    </InputGroup>
 </template>

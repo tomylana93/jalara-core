@@ -19,3 +19,6 @@ Every Inertia mutation with fields uses native `useForm<T>()` with the payload t
 
 ## Design tokens and accessible components
 Use semantic tokens from `resources/css/app.css` (`primary`, `muted-foreground`, `destructive`, `success`, `warning`, `info`, `border`, `input`, `ring`) in app-owned components; no Tailwind palette colors (`text-red-600`, `bg-green-50`) outside `components/ui/**`. Wrap every labelled control in `FormField` (binds `id`, `aria-invalid`, `aria-describedby`; control id = payload key). Never use positive `tabindex`; icon-only buttons need an accessible name that includes the record when the action targets one; decorative icons are `aria-hidden`. Status pairs color with text and icon. Verify changes on the rendered page in light and dark: text ≥4.5:1, focus halo and control boundaries ≥3:1, no page overflow at 320 CSS px. Check native browser zoom at 200% separately for focus, clipping and reachable controls.
+
+## Large-screen breakpoint is xl
+"Large screen" layouts (split panels, multi-column desktop arrangements) start at Tailwind `xl` (≥1280px), not `lg`. Below `xl` use the simple single-column/mobile arrangement. Use `xl:` for large-screen-only variants and `xl:hidden` for small-screen-only elements.

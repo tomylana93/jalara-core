@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
+import { Mail, User } from '@lucide/vue';
 import FormField from '@/components/shared/FormField.vue';
 import PasswordInput from '@/components/shared/PasswordInput.vue';
 import TextLink from '@/components/shared/TextLink.vue';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupInput,
+} from '@/components/ui/input-group';
 import { Spinner } from '@/components/ui/spinner';
 import { focusFirstError } from '@/lib/forms';
 import { login } from '@/routes';
@@ -52,14 +57,17 @@ const submit = () =>
             :error="form.errors.name"
             v-slot="field"
         >
-            <Input
-                v-bind="field"
-                v-model="form.name"
-                name="name"
-                required
-                v-focus
-                autocomplete="name"
-            />
+            <InputGroup>
+                <InputGroupInput
+                    v-bind="field"
+                    v-model="form.name"
+                    name="name"
+                    required
+                    v-focus
+                    autocomplete="name"
+                />
+                <InputGroupAddon><User aria-hidden="true" /></InputGroupAddon>
+            </InputGroup>
         </FormField>
 
         <FormField
@@ -68,15 +76,18 @@ const submit = () =>
             :error="form.errors.email"
             v-slot="field"
         >
-            <Input
-                v-bind="field"
-                v-model="form.email"
-                type="email"
-                name="email"
-                required
-                autocomplete="email"
-                placeholder="email@example.com"
-            />
+            <InputGroup>
+                <InputGroupInput
+                    v-bind="field"
+                    v-model="form.email"
+                    type="email"
+                    name="email"
+                    required
+                    autocomplete="email"
+                    placeholder="email@example.com"
+                />
+                <InputGroupAddon><Mail aria-hidden="true" /></InputGroupAddon>
+            </InputGroup>
         </FormField>
 
         <FormField

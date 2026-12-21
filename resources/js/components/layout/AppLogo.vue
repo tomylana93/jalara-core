@@ -6,7 +6,7 @@ const page = usePage();
 </script>
 
 <template>
-    <AppMark class="bg-sidebar-primary text-sidebar-primary-foreground" />
+    <AppMark />
     <span
         class="min-w-0 flex-1 truncate font-semibold"
         :title="page.props.app.name"

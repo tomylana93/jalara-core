@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
+import { Mail } from '@lucide/vue';
 import FormField from '@/components/shared/FormField.vue';
 import PasswordInput from '@/components/shared/PasswordInput.vue';
 import StatusMessage from '@/components/shared/StatusMessage.vue';
 import TextLink from '@/components/shared/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupInput,
+} from '@/components/ui/input-group';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import PasskeyVerify from '@/features/auth/PasskeyVerify.vue';
@@ -61,16 +66,19 @@ const submit = () =>
             :error="form.errors.email"
             v-slot="field"
         >
-            <Input
-                v-bind="field"
-                v-model="form.email"
-                type="email"
-                name="email"
-                required
-                v-focus
-                autocomplete="email"
-                placeholder="email@example.com"
-            />
+            <InputGroup>
+                <InputGroupInput
+                    v-bind="field"
+                    v-model="form.email"
+                    type="email"
+                    name="email"
+                    required
+                    v-focus
+                    autocomplete="email"
+                    placeholder="email@example.com"
+                />
+                <InputGroupAddon><Mail aria-hidden="true" /></InputGroupAddon>
+            </InputGroup>
         </FormField>
 
         <FormField id="password" label="Password" :error="form.errors.password">

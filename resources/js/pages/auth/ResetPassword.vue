@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
+import { Mail } from '@lucide/vue';
 import FormField from '@/components/shared/FormField.vue';
 import PasswordInput from '@/components/shared/PasswordInput.vue';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupInput,
+} from '@/components/ui/input-group';
 import { Spinner } from '@/components/ui/spinner';
 import { focusFirstError } from '@/lib/forms';
 import { update } from '@/routes/password';
@@ -52,14 +57,17 @@ const submit = () =>
             :error="form.errors.email"
             v-slot="field"
         >
-            <Input
-                v-bind="field"
-                v-model="form.email"
-                type="email"
-                name="email"
-                autocomplete="email"
-                readonly
-            />
+            <InputGroup>
+                <InputGroupInput
+                    v-bind="field"
+                    v-model="form.email"
+                    type="email"
+                    name="email"
+                    autocomplete="email"
+                    readonly
+                />
+                <InputGroupAddon><Mail aria-hidden="true" /></InputGroupAddon>
+            </InputGroup>
         </FormField>
 
         <FormField
